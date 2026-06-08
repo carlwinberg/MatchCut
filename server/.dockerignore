@@ -1,0 +1,14 @@
+# Only build/install/server is needed by the Dockerfile — keep the build context
+# small by excluding sources and other build outputs.
+src/
+build/classes/
+build/kotlin/
+build/tmp/
+build/distributions/
+build/libs/
+build/resources/
+build/reports/
+build/test-results/
+.gradle/
+.DS_Store
+Dockerfile

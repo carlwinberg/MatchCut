@@ -39,3 +39,9 @@ variable "db_app_user" {
   type        = string
   default     = "matchcut_app"
 }
+
+variable "server_image_tag" {
+  description = "Tag of the matchcut-server image in the registry. The deploy pipeline (MCG-55) pushes an immutable tag and passes it here; defaults to latest for plan."
+  type        = string
+  default     = "latest"
+}
