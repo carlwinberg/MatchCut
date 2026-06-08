@@ -11,6 +11,9 @@ interface PackStore {
 
     /** Persist a verified pack's bytes and register it (replacing any prior version). */
     fun save(entry: PackManifestEntry, bytes: ByteArray)
+
+    /** Absolute path of a stored pack file (id + version), or null if not present. */
+    fun pathFor(id: String, version: Int): Path?
 }
 
 @Serializable
@@ -41,5 +44,10 @@ class FileSystemPackStore(
         fs.write(registryPath) {
             writeUtf8(AppJson.encodeToString(Registry.serializer(), Registry(updated)))
         }
+    }
+
+    override fun pathFor(id: String, version: Int): Path? {
+        val pack = synced().firstOrNull { it.id == id && it.packVersion == version } ?: return null
+        return dir / pack.file
     }
 }

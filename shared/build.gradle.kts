@@ -44,6 +44,8 @@ kotlin {
         androidMain.dependencies {
             implementation(libs.ktor.client.okhttp)
             implementation(libs.sqldelight.android.driver)
+            // Framework SupportSQLite factory to open a pack file at an absolute path (MCG-46).
+            implementation(libs.androidx.sqlite.framework)
         }
         iosMain.dependencies {
             implementation(libs.ktor.client.darwin)
