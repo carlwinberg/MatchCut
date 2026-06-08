@@ -15,8 +15,16 @@ kotlin {
             jvmTarget.set(JvmTarget.JVM_17)
         }
     }
-    // iOS targets (iosArm64 / iosSimulatorArm64) + iosMain are added in MCG-21,
-    // along with the iOS actuals for DriverFactory and httpClientEngine.
+    listOf(
+        iosX64(),
+        iosArm64(),
+        iosSimulatorArm64(),
+    ).forEach { iosTarget ->
+        iosTarget.binaries.framework {
+            baseName = "Shared"
+            isStatic = true
+        }
+    }
 
     sourceSets {
         commonMain.dependencies {
@@ -35,6 +43,10 @@ kotlin {
         androidMain.dependencies {
             implementation(libs.ktor.client.okhttp)
             implementation(libs.sqldelight.android.driver)
+        }
+        iosMain.dependencies {
+            implementation(libs.ktor.client.darwin)
+            implementation(libs.sqldelight.native.driver)
         }
         commonTest.dependencies {
             implementation(kotlin("test"))

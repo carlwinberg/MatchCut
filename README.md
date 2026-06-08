@@ -17,7 +17,7 @@ gradle/libs.versions.toml     version catalog — Kotlin / Compose MP / AGP pinn
 shared/                       the shared module (namespace com.swordstream.matchcut.shared)
   src/commonMain/             platform-agnostic Compose UI + (later) engine, models, data
   src/androidMain/            Android-specific actuals (added as needed)
-  src/iosMain/                iOS-specific actuals — added in MCG-21
+  src/iosMain/                iOS UIViewController entrypoint + iOS actuals (Darwin, native driver)
 androidApp/                   Android application (applicationId com.swordstream.matchcut)
   src/main/                   MainActivity hosting the shared App()
 ```
@@ -53,7 +53,7 @@ Requires JDK 17 and the Android SDK (`local.properties` → `sdk.dir`).
 | ------ | -------------------------------------------------- | ----- |
 | MCG-19 | KMP + Compose MP skeleton, shared commonMain UI    | done  |
 | MCG-20 | Android app target (Activity entrypoint)           | done  |
-| MCG-21 | iOS target + iosMain stubbed                       | todo  |
+| MCG-21 | iOS target + iosMain stubbed (verified in CI)      | done  |
 | MCG-22 | Decided-stack wiring (Koin/SQLDelight/Ktor/serial) | done  |
 | MCG-23 | App CI (Android build; iosMain compile in MCG-21)  | done  |
 | MCG-24 | Backend service skeleton + repo decision           | todo  |

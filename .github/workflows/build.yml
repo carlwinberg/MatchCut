@@ -26,18 +26,17 @@ jobs:
       - name: Build Android debug + checks
         run: ./gradlew :androidApp:assembleDebug check --stacktrace
 
-  # iOS compile (iosMain) — runs on a macOS runner so the multiplatform guard is
-  # enforced in CI, not just locally. Enabled in MCG-21 once the iOS target +
-  # iosMain exist (there is nothing to compile until then):
-  #
-  # ios:
-  #   runs-on: macos-latest
-  #   steps:
-  #     - uses: actions/checkout@v4
-  #     - uses: actions/setup-java@v4
-  #       with:
-  #         distribution: temurin
-  #         java-version: "17"
-  #     - uses: gradle/actions/setup-gradle@v4
-  #     - name: Compile iosMain
-  #       run: ./gradlew :shared:compileKotlinIosSimulatorArm64 --stacktrace
+  # iOS compile (iosMain) — runs on a macOS runner (has Xcode) so the
+  # multiplatform guard is enforced in CI. iOS is not shipped in v1; this only
+  # has to compile.
+  ios:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Compile iosMain
+        run: ./gradlew :shared:compileKotlinIosSimulatorArm64 --stacktrace
