@@ -1,0 +1,52 @@
+# Match Cut — app
+
+Kotlin Multiplatform + Compose Multiplatform app for [Match Cut](https://matchcutgame.app),
+the artisan weekly film quiz. Android-first; iOS is stubbed from day one but does **not**
+ship in v1.
+
+> Source of truth: the [Match Cut — Design](https://winberg.atlassian.net/wiki/spaces/SD/pages/33128450/Match+Cut+Design)
+> Confluence page. Where this repo and that page conflict, the page wins.
+
+## Module layout
+
+```
+settings.gradle.kts          root project; includes :shared (+ :androidApp later, MCG-20)
+gradle/libs.versions.toml     version catalog — Kotlin / Compose MP / AGP pinned here
+shared/                       the shared module
+  src/commonMain/             platform-agnostic Compose UI + (later) engine, models, data
+  src/androidMain/            Android-specific actuals (added as needed)
+  src/iosMain/                iOS-specific actuals — added in MCG-21
+```
+
+The `shared` module's `commonMain` is the single home for UI and logic; platform
+entrypoints stay thin:
+- **Android** `Activity` hosting `App()` — MCG-20.
+- **iOS** `UIViewController` hosting `App()` — MCG-21 (stubbed, not shipped v1).
+
+Later epics slot into `shared`: local data & quiz engine (MCG-5), pack sync (MCG-4),
+play & reveal UI (MCG-6).
+
+## Stack (decided — do not re-litigate)
+
+Kotlin Multiplatform, Compose Multiplatform, SQLDelight, Ktor (client + service), Koin,
+kotlinx.serialization. The decided libraries are wired at skeleton level in MCG-22.
+
+## Build
+
+Requires JDK 17 and the Android SDK (`local.properties` → `sdk.dir`).
+
+```sh
+./gradlew :shared:assembleDebug      # compile the shared module (common + android)
+```
+
+## Status (build-out against MCG-1)
+
+| Story  | Scope                                              | State |
+| ------ | -------------------------------------------------- | ----- |
+| MCG-19 | KMP + Compose MP skeleton, shared commonMain UI    | done  |
+| MCG-20 | Android app target (Activity entrypoint)           | todo  |
+| MCG-21 | iOS target + iosMain stubbed                       | todo  |
+| MCG-22 | Decided-stack wiring (Koin/SQLDelight/Ktor/serial) | todo  |
+| MCG-23 | App CI (Android build + iosMain compile)           | todo  |
+| MCG-24 | Backend service skeleton + repo decision           | todo  |
+| MCG-25 | Backend CI                                          | todo  |
