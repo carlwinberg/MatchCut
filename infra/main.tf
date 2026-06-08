@@ -84,3 +84,16 @@ resource "scaleway_rdb_privilege" "app" {
   database_name = scaleway_rdb_database.main.name
   permission    = "all"
 }
+
+# RDB is closed to the public internet by default. The deploy runner (dynamic
+# GitHub IPs) and the serverless container (dynamic egress) reach the DB over its
+# TLS-only public endpoint, so allow it — protection rests on sslmode=require + the
+# 32-char generated app password. Tighter Private-Network isolation is a follow-up.
+resource "scaleway_rdb_acl" "main" {
+  instance_id = scaleway_rdb_instance.main.id
+
+  acl_rules {
+    ip          = "0.0.0.0/0"
+    description = "deploy runner + serverless container (public TLS endpoint)"
+  }
+}

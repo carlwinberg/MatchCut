@@ -1,0 +1,156 @@
+name: deploy
+
+# Gated backend deploy (MCG-55) — ties MCG-51..54 into a repeatable ship to
+# Scaleway (EU). The MUTATING path (build+push image, run migrations, terraform
+# apply) runs ONLY via workflow_dispatch and ONLY after in-workflow MANUAL APPROVAL.
+# Pull requests get a read-only `terraform plan` and nothing else — apply never
+# runs unattended.
+#
+# Why a manual-approval step rather than Environment required-reviewers: on the
+# Free/Pro plan, required-reviewers aren't available for private repos (needs Team),
+# so the gate is the in-workflow issue-comment approval below — the established
+# Scaleway pattern.
+#
+# Required repo secrets (set by the repo owner on swordstream/MatchCut — see
+# docs/deployment.md):
+#   SCW_TF_ACCESS_KEY / SCW_TF_SECRET_KEY  -> a matchcut-terraform API key.
+# These are SEPARATE from the matchcut-content pack-publish creds (SCW_ACCESS_KEY).
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type "deploy" to confirm a real apply to Scaleway'
+        required: true
+        default: ""
+  pull_request:
+    branches: [main]
+    paths:
+      - "infra/**"
+      - "server/**"
+      - "gradle/**"
+      - "gradlew*"
+      - "*.gradle.kts"
+      - ".github/workflows/deploy.yml"
+
+permissions:
+  contents: read
+  issues: write # the manual-approval gate opens/uses an approval issue
+
+env:
+  SCW_ACCESS_KEY: ${{ secrets.SCW_TF_ACCESS_KEY }}
+  SCW_SECRET_KEY: ${{ secrets.SCW_TF_SECRET_KEY }}
+  TF_VAR_region: fr-par
+
+jobs:
+  # Read-only plan on PRs touching infra/server — never mutates.
+  plan:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: infra
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.9.8
+      - run: terraform init -input=false
+      - run: terraform validate
+      - run: terraform plan -input=false -no-color
+
+  # Mutating deploy — workflow_dispatch only, double-confirmed, manually approved.
+  deploy:
+    if: github.event_name == 'workflow_dispatch' && inputs.confirm == 'deploy'
+    runs-on: ubuntu-latest
+    environment: production # main-only protection record; the approval below is the real gate
+    steps:
+      - uses: actions/checkout@v4
+
+      # ---- Manual approval gate (issue-comment) -----------------------------
+      - name: Await manual approval
+        uses: trstringer/manual-approval@v1
+        with:
+          secret: ${{ secrets.GITHUB_TOKEN }}
+          approvers: swordstreamuser
+          minimum-approvals: 1
+          issue-title: "Deploy MatchCut backend to Scaleway — ${{ github.sha }}"
+          issue-body: >-
+            Approve to build + push the service image, run DB migrations, and
+            `terraform apply` to fr-par (EU). Comment "approved" to proceed or
+            "denied" to cancel.
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.9.8
+
+      - name: Image tag (commit sha)
+        id: img
+        run: echo "tag=${GITHUB_SHA::12}" >> "$GITHUB_OUTPUT"
+
+      - name: Terraform init
+        working-directory: infra
+        run: terraform init -input=false
+
+      # Phase 1 — ensure the registry + DB exist BEFORE we can push an image or
+      # migrate. (The container needs the image to exist at apply, so it comes in
+      # phase 2.) Targeted apply; a no-op on subsequent deploys.
+      - name: Apply registry + database
+        working-directory: infra
+        run: |
+          terraform apply -input=false -auto-approve \
+            -target=random_password.admin \
+            -target=random_password.app \
+            -target=scaleway_registry_namespace.main \
+            -target=scaleway_rdb_instance.main \
+            -target=scaleway_rdb_database.main \
+            -target=scaleway_rdb_user.app \
+            -target=scaleway_rdb_privilege.app \
+            -target=scaleway_rdb_acl.main
+
+      - name: Build server distribution
+        run: ./gradlew :server:installDist --stacktrace
+
+      - name: Build + push image to Scaleway registry
+        run: |
+          REG="$(terraform -chdir=infra output -raw registry_endpoint)"   # rg.fr-par.scw.cloud/matchcut
+          HOST="${REG%%/*}"                                               # rg.fr-par.scw.cloud
+          IMAGE="$REG/matchcut-server:${{ steps.img.outputs.tag }}"
+          echo "$SCW_SECRET_KEY" | docker login "$HOST" -u nologin --password-stdin
+          docker build -t "$IMAGE" server/
+          docker push "$IMAGE"
+
+      # Run DB migrations (MCG-52) against the managed Postgres, as the app role.
+      - name: Run migrations
+        run: |
+          HOST="$(terraform -chdir=infra output -raw database_host)"
+          PORT="$(terraform -chdir=infra output -raw database_port)"
+          NAME="$(terraform -chdir=infra output -raw database_name)"
+          USER="$(terraform -chdir=infra output -raw database_app_user)"
+          PASS="$(terraform -chdir=infra output -raw database_app_password)"
+          export DATABASE_URL="jdbc:postgresql://${HOST}:${PORT}/${NAME}?sslmode=require"
+          export DATABASE_USER="$USER"
+          export DATABASE_PASSWORD="$PASS"
+          ./gradlew :server:migrate --stacktrace
+
+      # Phase 2 — full apply: create/roll the container onto the pushed image tag.
+      - name: Apply service (deploy container)
+        working-directory: infra
+        run: |
+          terraform apply -input=false -auto-approve \
+            -var="server_image_tag=${{ steps.img.outputs.tag }}"
+
+      # A successful run leaves /health + /ready green over public HTTPS.
+      - name: Smoke test deployed service
+        run: |
+          URL="$(terraform -chdir=infra output -raw service_url)"
+          echo "Service: $URL"
+          curl --fail --silent --show-error --retry 12 --retry-delay 6 --retry-all-errors "$URL/health"
+          echo
+          curl --fail --silent --show-error --retry 12 --retry-delay 6 --retry-all-errors "$URL/ready"
+          echo
