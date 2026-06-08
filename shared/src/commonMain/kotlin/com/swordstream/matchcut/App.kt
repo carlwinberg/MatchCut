@@ -1,63 +1,63 @@
 package com.swordstream.matchcut
 
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import com.swordstream.matchcut.pack.Pack
 import com.swordstream.matchcut.pack.PackEntity
 import com.swordstream.matchcut.pack.PackOption
 import com.swordstream.matchcut.pack.PackQuestion
-import com.swordstream.matchcut.ui.MatchCutTheme
-import com.swordstream.matchcut.ui.PlayScreen
-import com.swordstream.matchcut.ui.Reveal
 
 /**
- * Shared root Compose UI. For MCG-41 this hosts an interactive demo of the
- * play/reveal screen over a sample question; MCG-42 replaces it with a real
- * engine-driven session.
+ * A sample in-code pack so the app is playable now. The real pack source
+ * (download → open → PackReader) is wired during integration (MCG-7).
  */
-@Composable
-fun App() {
-    MatchCutTheme {
-        val question = remember { sampleQuestion() }
-        var reveal by remember { mutableStateOf<Reveal?>(null) }
-        var streak by remember { mutableStateOf(0) }
-
-        PlayScreen(
-            question = question,
-            questionNumber = 1,
-            totalQuestions = 5,
-            streak = streak,
-            reveal = reveal,
-            onAnswer = { chosen ->
-                val correct = question.options.first { it.isCorrect }
-                streak = if (chosen == correct.id) streak + 1 else 0
-                reveal = Reveal(
-                    chosenOptionId = chosen,
-                    correctOptionId = correct.id,
-                    whyHeadline = "why it's ${correct.text}",
-                    explanation = question.explanation,
-                )
-            },
-            onNext = { reveal = null },
-        )
-    }
-}
-
-private fun sampleQuestion() = PackQuestion(
-    id = "q1",
-    type = "scene",
-    difficulty = 1,
-    prompt = "Which 1950 Wilder film narrates its own story from a dead man floating in a swimming pool?",
-    explanation = "Joe Gillis tells it all from the pool — Wilder's gambit of letting the corpse narrate. " +
-        "The studio shot a morgue framing device first, then cut it.",
-    source = "Wilder/Brackett screenplay",
-    entity = PackEntity(599, "movie", "Sunset Boulevard", 1950),
-    options = listOf(
-        PackOption("a", "Sunset Boulevard", isCorrect = true, ordinal = 1),
-        PackOption("b", "Double Indemnity", isCorrect = false, ordinal = 2),
-        PackOption("c", "Ace in the Hole", isCorrect = false, ordinal = 3),
-        PackOption("d", "The Lost Weekend", isCorrect = false, ordinal = 4),
+fun samplePack(): Pack = Pack(
+    id = "noir_shadows_2026-w23",
+    packVersion = 1,
+    title = "Shadows & Venetian Blinds",
+    theme = "film-noir",
+    releaseDate = "2026-06-05",
+    leaderboardOpens = "2026-06-05",
+    leaderboardCloses = "2026-06-12",
+    questions = listOf(
+        PackQuestion(
+            id = "q1", type = "scene", difficulty = 1,
+            prompt = "Which 1950 Wilder film narrates its own story from a dead man floating in a swimming pool?",
+            explanation = "Joe Gillis tells it all from the pool — Wilder's gambit of letting the corpse narrate. " +
+                "The studio shot a morgue framing device first, then cut it.",
+            source = "Wilder/Brackett screenplay",
+            entity = PackEntity(599, "movie", "Sunset Boulevard", 1950),
+            options = listOf(
+                PackOption("a", "Sunset Boulevard", true, 1),
+                PackOption("b", "Double Indemnity", false, 2),
+                PackOption("c", "Ace in the Hole", false, 3),
+                PackOption("d", "The Lost Weekend", false, 4),
+            ),
+        ),
+        PackQuestion(
+            id = "q2", type = "connection", difficulty = 2,
+            prompt = "Double Indemnity, Sunset Boulevard, and Ace in the Hole share which director?",
+            explanation = "All Billy Wilder — three of his sourest looks at ambition, written with Charles Brackett " +
+                "(and Walter Newman on Ace).",
+            source = "Directorial credits",
+            entity = null,
+            options = listOf(
+                PackOption("a", "Otto Preminger", false, 1),
+                PackOption("b", "Billy Wilder", true, 2),
+                PackOption("c", "Fritz Lang", false, 3),
+                PackOption("d", "John Huston", false, 4),
+            ),
+        ),
+        PackQuestion(
+            id = "q3", type = "quote", difficulty = 2,
+            prompt = "\"I killed him for money and a woman. I didn't get the money and I didn't get the woman.\" Which film?",
+            explanation = "Walter Neff's confession into a dictaphone — Double Indemnity's whole arc in one line.",
+            source = "Wilder/Chandler screenplay",
+            entity = PackEntity(996, "movie", "Double Indemnity", 1944),
+            options = listOf(
+                PackOption("a", "Out of the Past", false, 1),
+                PackOption("b", "The Killers", false, 2),
+                PackOption("c", "Double Indemnity", true, 3),
+                PackOption("d", "Detour", false, 4),
+            ),
+        ),
     ),
 )
