@@ -1,6 +1,7 @@
 # Match Cut — app
 
 [![build](https://github.com/swordstream/MatchCut/actions/workflows/build.yml/badge.svg)](https://github.com/swordstream/MatchCut/actions/workflows/build.yml)
+[![server](https://github.com/swordstream/MatchCut/actions/workflows/server.yml/badge.svg)](https://github.com/swordstream/MatchCut/actions/workflows/server.yml)
 
 Kotlin Multiplatform + Compose Multiplatform app for [Match Cut](https://matchcutgame.app),
 the artisan weekly film quiz. Android-first; iOS is stubbed from day one but does **not**
@@ -63,4 +64,4 @@ Requires JDK 17 and the Android SDK (`local.properties` → `sdk.dir`).
 | MCG-22 | Decided-stack wiring (Koin/SQLDelight/Ktor/serial) | done  |
 | MCG-23 | App CI (Android build; iosMain compile in MCG-21)  | done  |
 | MCG-24 | Backend service skeleton + repo decision (monorepo)| done  |
-| MCG-25 | Backend CI                                          | todo  |
+| MCG-25 | Backend CI (path-filtered server.yml)              | done  |
