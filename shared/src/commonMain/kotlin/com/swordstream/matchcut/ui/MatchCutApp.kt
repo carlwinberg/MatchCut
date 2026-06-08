@@ -22,37 +22,47 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.swordstream.matchcut.engine.SessionResult
 
-/** App root (MCG-42/43): play → result → leaderboard. */
+private enum class Screen { Home, Play, Board }
+
+/** App root (MCG-47): home → play → result → leaderboard. */
 @Composable
 fun MatchCutApp(
-    controller: PlayController,
+    home: HomeInfo,
+    startSession: () -> PlayController,
     board: LeaderboardSource = SampleLeaderboardSource(),
 ) {
     MatchCutTheme {
+        var screen by remember { mutableStateOf(Screen.Home) }
+        var controller by remember { mutableStateOf<PlayController?>(null) }
         var handle by remember { mutableStateOf("newcomer") }
-        var showBoard by remember { mutableStateOf(false) }
-        val result = controller.result
+        val c = controller
 
         when {
-            result != null && showBoard -> LeaderboardScreen(
-                weekTitle = "Shadows & Venetian Blinds",
-                handle = handle,
-                provisional = true, // local score not yet server-confirmed (MCG-39/11)
-                rows = board.standings(handle, result.localScore),
-                onHandleChange = { handle = it },
-                onBack = { showBoard = false },
+            screen == Screen.Play && c != null && c.result == null -> PlayScreen(
+                question = c.question,
+                questionNumber = c.questionNumber,
+                totalQuestions = c.total,
+                streak = c.streak,
+                reveal = c.reveal,
+                onAnswer = c::answer,
+                onNext = c::next,
             )
 
-            result != null -> ResultScreen(result, onSeeRank = { showBoard = true })
+            screen == Screen.Play && c?.result != null -> ResultScreen(c.result!!, onSeeRank = { screen = Screen.Board })
 
-            else -> PlayScreen(
-                question = controller.question,
-                questionNumber = controller.questionNumber,
-                totalQuestions = controller.total,
-                streak = controller.streak,
-                reveal = controller.reveal,
-                onAnswer = controller::answer,
-                onNext = controller::next,
+            screen == Screen.Board -> LeaderboardScreen(
+                weekTitle = home.title ?: "This week",
+                handle = handle,
+                provisional = true, // local score not yet server-confirmed (MCG-39/11)
+                rows = board.standings(handle, c?.result?.localScore ?: home.alreadyPlayedScore ?: 0),
+                onHandleChange = { handle = it },
+                onBack = { screen = Screen.Home },
+            )
+
+            else -> HomeScreen(
+                info = home,
+                onPlay = { controller = startSession(); screen = Screen.Play },
+                onLeaderboard = { screen = Screen.Board },
             )
         }
     }

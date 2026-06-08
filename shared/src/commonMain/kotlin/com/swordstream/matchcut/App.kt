@@ -1,9 +1,23 @@
 package com.swordstream.matchcut
 
+import com.swordstream.matchcut.data.LeaderboardWindow
+import com.swordstream.matchcut.data.PackManifestEntry
 import com.swordstream.matchcut.pack.Pack
 import com.swordstream.matchcut.pack.PackEntity
 import com.swordstream.matchcut.pack.PackOption
 import com.swordstream.matchcut.pack.PackQuestion
+
+/** Demo manifest entry for this week's pack (cadence dates) until the real fetch is wired. */
+fun sampleManifestEntry(): PackManifestEntry = PackManifestEntry(
+    id = "noir_shadows_2026-w23",
+    packVersion = 1,
+    schemaVersion = "1.0.0",
+    releaseDate = "2026-06-05",
+    leaderboard = LeaderboardWindow(opens = "2026-06-05", closes = "2026-06-12"),
+    file = "noir_shadows_2026-w23-1.sqlite",
+    size = 32768,
+    sha256 = "",
+)
 
 /**
  * A sample in-code pack so the app is playable now. The real pack source
