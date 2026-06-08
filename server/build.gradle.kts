@@ -8,16 +8,21 @@ plugins {
 dependencies {
     implementation(libs.ktor.server.core)
     implementation(libs.ktor.server.netty)
+    implementation(libs.ktor.server.auth)
     implementation(libs.logback.classic)
     // MCG-52: schema migrations runner.
     implementation(libs.flyway.core)
     implementation(libs.flyway.postgresql)
     implementation(libs.postgresql)
+    // MCG-54: connection pool to the managed Postgres (MCG-51).
+    implementation(libs.hikaricp)
     // When the first cross-tier wire DTO lands (MCG-11), this depends on a small
     // multiplatform :protocol module shared with the client — see
-    // docs/adr/0001-backend-repo-location.md.
+    // docs/adr/0001-backend-repo-location.md. The MCG-54 score routes are stubs
+    // that don't consume the DTO yet, so the module is still deferred to MCG-11.
 
     testImplementation(libs.kotlin.test.junit)
+    testImplementation(libs.ktor.server.test.host)
 }
 
 application {
