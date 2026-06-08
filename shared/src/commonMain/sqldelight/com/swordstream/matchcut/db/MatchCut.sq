@@ -1,0 +1,15 @@
+-- Placeholder schema (MCG-22): proves the SQLDelight plugin generates the
+-- MatchCutDb type from a .sq file. The real play schema (packs, questions,
+-- sessions, scoring, streaks) is designed in MCG-5.
+
+CREATE TABLE pack (
+    id TEXT NOT NULL PRIMARY KEY,
+    version INTEGER NOT NULL,
+    checksum TEXT NOT NULL
+);
+
+selectAllPacks:
+SELECT * FROM pack;
+
+insertPack:
+INSERT OR REPLACE INTO pack(id, version, checksum) VALUES (?, ?, ?);

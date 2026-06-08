@@ -5,6 +5,8 @@ plugins {
     alias(libs.plugins.androidLibrary)
     alias(libs.plugins.composeMultiplatform)
     alias(libs.plugins.composeCompiler)
+    alias(libs.plugins.kotlinSerialization)
+    alias(libs.plugins.sqldelight)
 }
 
 kotlin {
@@ -13,7 +15,8 @@ kotlin {
             jvmTarget.set(JvmTarget.JVM_17)
         }
     }
-    // iOS targets (iosArm64 / iosSimulatorArm64) + iosMain are added in MCG-21.
+    // iOS targets (iosArm64 / iosSimulatorArm64) + iosMain are added in MCG-21,
+    // along with the iOS actuals for DriverFactory and httpClientEngine.
 
     sourceSets {
         commonMain.dependencies {
@@ -21,6 +24,20 @@ kotlin {
             implementation(compose.foundation)
             implementation(compose.material3)
             implementation(compose.ui)
+
+            // Decided stack (skeleton wiring — MCG-22)
+            implementation(libs.koin.core)
+            implementation(libs.ktor.client.core)
+            implementation(libs.kotlinx.serialization.json)
+            implementation(libs.kotlinx.coroutines.core)
+            implementation(libs.sqldelight.runtime)
+        }
+        androidMain.dependencies {
+            implementation(libs.ktor.client.okhttp)
+            implementation(libs.sqldelight.android.driver)
+        }
+        commonTest.dependencies {
+            implementation(kotlin("test"))
         }
     }
 }
@@ -36,5 +53,13 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+    }
+}
+
+sqldelight {
+    databases {
+        create("MatchCutDb") {
+            packageName.set("com.swordstream.matchcut.db")
+        }
     }
 }

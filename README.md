@@ -33,7 +33,10 @@ play & reveal UI (MCG-6).
 ## Stack (decided — do not re-litigate)
 
 Kotlin Multiplatform, Compose Multiplatform, SQLDelight, Ktor (client + service), Koin,
-kotlinx.serialization. The decided libraries are wired at skeleton level in MCG-22.
+kotlinx.serialization. Wired at skeleton level (MCG-22) under `shared/src/.../data` and
+`.../di`: a Koin module, a `@Serializable` model + JSON, a no-op Ktor client (OkHttp on
+Android), and a SQLDelight DB (`MatchCut.sq` → `MatchCutDb`, Android driver). Platform
+actuals for iOS land with MCG-21.
 
 ## Build
 
@@ -51,7 +54,7 @@ Requires JDK 17 and the Android SDK (`local.properties` → `sdk.dir`).
 | MCG-19 | KMP + Compose MP skeleton, shared commonMain UI    | done  |
 | MCG-20 | Android app target (Activity entrypoint)           | done  |
 | MCG-21 | iOS target + iosMain stubbed                       | todo  |
-| MCG-22 | Decided-stack wiring (Koin/SQLDelight/Ktor/serial) | todo  |
+| MCG-22 | Decided-stack wiring (Koin/SQLDelight/Ktor/serial) | done  |
 | MCG-23 | App CI (Android build; iosMain compile in MCG-21)  | done  |
 | MCG-24 | Backend service skeleton + repo decision           | todo  |
 | MCG-25 | Backend CI                                          | todo  |
