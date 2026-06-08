@@ -55,6 +55,10 @@ kotlin {
             implementation(libs.kotlinx.coroutines.test)
             implementation(libs.okio.fakefilesystem)
         }
+        androidUnitTest.dependencies {
+            // JVM SQLDelight driver for DB tests that need to actually run queries.
+            implementation(libs.sqldelight.sqlite.driver)
+        }
     }
 }
 

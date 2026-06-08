@@ -1,15 +1,58 @@
--- Placeholder schema (MCG-22): proves the SQLDelight plugin generates the
--- MatchCutDb type from a .sq file. The real play schema (packs, questions,
--- sessions, scoring, streaks) is designed in MCG-5.
+-- Match Cut local play store (MCG-36). This is the app's own MUTABLE state —
+-- play sessions, per-question answers (with timing), and streaks. It is NOT the
+-- pack content: downloaded packs are read-only SQLite files (pack_format, MCG-26)
+-- read via PackReader (MCG-37); this DB never holds questions/answers keys.
 
-CREATE TABLE pack (
-    id TEXT NOT NULL PRIMARY KEY,
-    version INTEGER NOT NULL,
-    checksum TEXT NOT NULL
+CREATE TABLE session (
+    id           TEXT    NOT NULL PRIMARY KEY,
+    pack_id      TEXT    NOT NULL,
+    pack_version INTEGER NOT NULL,
+    started_at   INTEGER NOT NULL,            -- epoch millis
+    completed_at INTEGER,                      -- null until finished
+    local_score  INTEGER,                      -- provisional local score (null until finished)
+    status       TEXT    NOT NULL              -- 'in_progress' | 'completed'
 );
 
-selectAllPacks:
-SELECT * FROM pack;
+CREATE TABLE answer (
+    session_id       TEXT    NOT NULL,
+    question_id      TEXT    NOT NULL,
+    ordinal          INTEGER NOT NULL,          -- question order within the session (1..N)
+    chosen_option_id TEXT    NOT NULL,
+    correct          INTEGER NOT NULL,          -- 0/1
+    elapsed_ms       INTEGER NOT NULL,          -- time on this question
+    PRIMARY KEY (session_id, question_id)
+);
 
-insertPack:
-INSERT OR REPLACE INTO pack(id, version, checksum) VALUES (?, ?, ?);
+-- Single-row streak record (id is always 1).
+CREATE TABLE streak (
+    id               INTEGER NOT NULL PRIMARY KEY,
+    current          INTEGER NOT NULL,
+    best             INTEGER NOT NULL,
+    last_played_date TEXT                        -- ISO date, null if never played
+);
+
+-- session
+insertSession:
+INSERT INTO session(id, pack_id, pack_version, started_at, completed_at, local_score, status)
+VALUES (?, ?, ?, ?, ?, ?, ?);
+
+completeSession:
+UPDATE session SET completed_at = ?, local_score = ?, status = 'completed' WHERE id = ?;
+
+selectSession:
+SELECT * FROM session WHERE id = ?;
+
+-- answer
+upsertAnswer:
+INSERT OR REPLACE INTO answer(session_id, question_id, ordinal, chosen_option_id, correct, elapsed_ms)
+VALUES (?, ?, ?, ?, ?, ?);
+
+answersForSession:
+SELECT * FROM answer WHERE session_id = ? ORDER BY ordinal;
+
+-- streak
+selectStreak:
+SELECT * FROM streak WHERE id = 1;
+
+upsertStreak:
+INSERT OR REPLACE INTO streak(id, current, best, last_played_date) VALUES (1, ?, ?, ?);
