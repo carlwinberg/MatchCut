@@ -7,8 +7,17 @@ name: build
 on:
   pull_request:
     branches: [main]
+    paths: &app-paths
+      - "shared/**"
+      - "androidApp/**"
+      - "gradle/**"
+      - "gradlew*"
+      - "*.gradle.kts"
+      - "gradle.properties"
+      - ".github/workflows/build.yml"
   push:
     branches: [main]
+    paths: *app-paths
 
 permissions:
   contents: read

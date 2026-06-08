@@ -20,7 +20,13 @@ shared/                       the shared module (namespace com.swordstream.match
   src/iosMain/                iOS UIViewController entrypoint + iOS actuals (Darwin, native driver)
 androidApp/                   Android application (applicationId com.swordstream.matchcut)
   src/main/                   MainActivity hosting the shared App()
+server/                       Ktor backend service (JVM) — health endpoint skeleton (MCG-24)
+docs/adr/                     architecture decision records
 ```
+
+The backend lives **in this repo** (monorepo) as `:server`, so client and server can share
+kotlinx.serialization wire models at compile time — see
+[ADR 0001](docs/adr/0001-backend-repo-location.md). Full service + EU infra is MCG-9.
 
 The `shared` module's `commonMain` is the single home for UI and logic; platform
 entrypoints stay thin:
@@ -56,5 +62,5 @@ Requires JDK 17 and the Android SDK (`local.properties` → `sdk.dir`).
 | MCG-21 | iOS target + iosMain stubbed (verified in CI)      | done  |
 | MCG-22 | Decided-stack wiring (Koin/SQLDelight/Ktor/serial) | done  |
 | MCG-23 | App CI (Android build; iosMain compile in MCG-21)  | done  |
-| MCG-24 | Backend service skeleton + repo decision           | todo  |
+| MCG-24 | Backend service skeleton + repo decision (monorepo)| done  |
 | MCG-25 | Backend CI                                          | todo  |
