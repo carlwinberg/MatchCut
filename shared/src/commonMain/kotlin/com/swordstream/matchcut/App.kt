@@ -2,21 +2,21 @@ package com.swordstream.matchcut
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.swordstream.matchcut.ui.MatchCutTheme
 
 /**
- * Shared root Compose UI for Match Cut. Lives in commonMain so every platform
- * entrypoint (Android Activity — MCG-20; iOS UIViewController — MCG-21) renders
- * the same surface. Placeholder for the scaffold; the real play/reveal UI is MCG-6.
+ * Shared root Compose UI for Match Cut. Wraps everything in [MatchCutTheme]
+ * (MCG-40). The real play/reveal screens land in MCG-41/42; this is the themed
+ * placeholder.
  */
 @Composable
 fun App() {
-    MaterialTheme {
+    MatchCutTheme {
         Surface(modifier = Modifier.fillMaxSize()) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text("Match Cut")
