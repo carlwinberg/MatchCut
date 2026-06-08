@@ -68,16 +68,18 @@ class PackManifestClientTest {
         // Nothing local -> download the pack.
         assertEquals(listOf("noir_shadows_2026-w23"), packsToDownload(manifest, emptyList()).map { it.id })
 
+        val file = "noir_shadows_2026-w23-1.sqlite"
+
         // Same version + sha -> nothing to do.
-        val inSync = SyncedPack("noir_shadows_2026-w23", 1, "abc123")
+        val inSync = SyncedPack("noir_shadows_2026-w23", 1, "abc123", file)
         assertTrue(packsToDownload(manifest, listOf(inSync)).isEmpty())
 
         // Older local version -> re-download.
-        val stale = SyncedPack("noir_shadows_2026-w23", 0, "old")
+        val stale = SyncedPack("noir_shadows_2026-w23", 0, "old", file)
         assertEquals(1, packsToDownload(manifest, listOf(stale)).size)
 
         // Same version but changed sha -> re-download.
-        val changed = SyncedPack("noir_shadows_2026-w23", 1, "different")
+        val changed = SyncedPack("noir_shadows_2026-w23", 1, "different", file)
         assertEquals(1, packsToDownload(manifest, listOf(changed)).size)
     }
 }

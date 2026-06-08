@@ -11,6 +11,7 @@ ktor = "3.0.3"
 sqldelight = "2.0.2"
 kotlinxSerialization = "1.7.3"
 kotlinxCoroutines = "1.9.0"
+okio = "3.9.1"
 logback = "1.5.12"
 
 [plugins]
@@ -37,6 +38,8 @@ sqldelight-native-driver = { module = "app.cash.sqldelight:native-driver", versi
 ktor-client-darwin = { module = "io.ktor:ktor-client-darwin", version.ref = "ktor" }
 ktor-client-mock = { module = "io.ktor:ktor-client-mock", version.ref = "ktor" }
 kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "kotlinxCoroutines" }
+okio = { module = "com.squareup.okio:okio", version.ref = "okio" }
+okio-fakefilesystem = { module = "com.squareup.okio:okio-fakefilesystem", version.ref = "okio" }
 ktor-server-core = { module = "io.ktor:ktor-server-core", version.ref = "ktor" }
 ktor-server-netty = { module = "io.ktor:ktor-server-netty", version.ref = "ktor" }
 logback-classic = { module = "ch.qos.logback:logback-classic", version.ref = "logback" }

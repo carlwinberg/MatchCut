@@ -3,12 +3,15 @@ package com.swordstream.matchcut.data
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsText
+import kotlinx.serialization.Serializable
 
-/** A pack the client already has synced locally (the diff input). */
+/** A pack the client already has synced locally (diff input + registry record). */
+@Serializable
 data class SyncedPack(
     val id: String,
     val packVersion: Int,
     val sha256: String,
+    val file: String,
 )
 
 /** Fetches + parses the pack manifest over Ktor (MCG-33). */
