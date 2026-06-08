@@ -26,7 +26,7 @@ kotlin {
 }
 
 android {
-    namespace = "com.swordstream.matchcut"
+    namespace = "com.swordstream.matchcut.shared"
     compileSdk = libs.versions.androidCompileSdk.get().toInt()
 
     defaultConfig {

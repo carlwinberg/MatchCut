@@ -10,12 +10,14 @@ ship in v1.
 ## Module layout
 
 ```
-settings.gradle.kts          root project; includes :shared (+ :androidApp later, MCG-20)
+settings.gradle.kts          root project; includes :shared and :androidApp
 gradle/libs.versions.toml     version catalog — Kotlin / Compose MP / AGP pinned here
-shared/                       the shared module
+shared/                       the shared module (namespace com.swordstream.matchcut.shared)
   src/commonMain/             platform-agnostic Compose UI + (later) engine, models, data
   src/androidMain/            Android-specific actuals (added as needed)
   src/iosMain/                iOS-specific actuals — added in MCG-21
+androidApp/                   Android application (applicationId com.swordstream.matchcut)
+  src/main/                   MainActivity hosting the shared App()
 ```
 
 The `shared` module's `commonMain` is the single home for UI and logic; platform
@@ -37,6 +39,7 @@ Requires JDK 17 and the Android SDK (`local.properties` → `sdk.dir`).
 
 ```sh
 ./gradlew :shared:assembleDebug      # compile the shared module (common + android)
+./gradlew :androidApp:assembleDebug  # build the Android debug APK
 ```
 
 ## Status (build-out against MCG-1)
@@ -44,7 +47,7 @@ Requires JDK 17 and the Android SDK (`local.properties` → `sdk.dir`).
 | Story  | Scope                                              | State |
 | ------ | -------------------------------------------------- | ----- |
 | MCG-19 | KMP + Compose MP skeleton, shared commonMain UI    | done  |
-| MCG-20 | Android app target (Activity entrypoint)           | todo  |
+| MCG-20 | Android app target (Activity entrypoint)           | done  |
 | MCG-21 | iOS target + iosMain stubbed                       | todo  |
 | MCG-22 | Decided-stack wiring (Koin/SQLDelight/Ktor/serial) | todo  |
 | MCG-23 | App CI (Android build + iosMain compile)           | todo  |
