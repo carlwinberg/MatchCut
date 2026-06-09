@@ -32,6 +32,9 @@ import io.ktor.server.auth.principal
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.netty.Netty
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.server.plugins.ratelimit.RateLimit
+import io.ktor.server.plugins.ratelimit.RateLimitName
+import io.ktor.server.plugins.ratelimit.rateLimit
 import io.ktor.server.request.receive
 import io.ktor.server.response.respond
 import io.ktor.server.response.respondText
@@ -40,6 +43,7 @@ import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
 import java.time.Instant
 import java.util.Base64
+import kotlin.time.Duration.Companion.seconds
 
 /** Records a device-key registration (MCG-64). Injected so the route is testable without a DB. */
 fun interface IdentityRegistrar {
@@ -88,6 +92,19 @@ fun interface ReadinessCheck {
 }
 
 /**
+ * Rate-limit ceilings for the score API (MCG-78), per refill window of one minute.
+ * [apiPerMinute] is a single global bucket across the whole API surface (a coarse
+ * DoS / cost-amplification ceiling that an attacker can't sidestep by rotating
+ * device identities or IPs); [perHandlePerMinute] bounds a single authenticated
+ * device. Both default well above any honest weekly-board usage; injected so tests
+ * can drive them low.
+ */
+data class RateLimits(
+    val apiPerMinute: Int = 1_200,
+    val perHandlePerMinute: Int = 60,
+)
+
+/**
  * Wire the service. [readiness], [verifier] and [score] are injected so tests can
  * drive them without a live DB / real identity provider.
  */
@@ -97,6 +114,7 @@ fun Application.module(
     score: ScoreService = ScoreService { _, _, _ -> error("scoring not configured") },
     leaderboard: LeaderboardReader = LeaderboardReader { _, _, _, _ -> error("leaderboard not configured") },
     registrar: IdentityRegistrar = IdentityRegistrar { _, _ -> },
+    rateLimits: RateLimits = RateLimits(),
 ) {
     install(ContentNegotiation) { json() }
 
@@ -106,6 +124,28 @@ fun Application.module(
         // yields null → Ktor responds 401.
         bearer("score") {
             authenticate { credential -> verifier.verify(credential.token) }
+        }
+    }
+
+    // Rate limiting on the API (MCG-78). Two limiters, both scoped to the API routes
+    // only — /health and /ready are deliberately left unlimited so abuse can never
+    // starve the platform's health probes and cycle the container.
+    install(RateLimit) {
+        // Global throughput ceiling: ONE bucket (constant key) across the whole API,
+        // so aggregate authenticated traffic is capped even when an attacker rotates
+        // device identities (which per-handle limiting alone can't stop). Keyed by a
+        // constant rather than client IP because behind Scaleway's proxy the IP either
+        // collapses to the proxy or is a spoofable X-Forwarded-For — a single bucket is
+        // the non-spoofable cost/DoS guard. (Unauthenticated requests 401 at the auth
+        // layer before this counts them; that path is cheap and does no DB work.)
+        register(RateLimitName("api")) {
+            rateLimiter(limit = rateLimits.apiPerMinute, refillPeriod = 60.seconds)
+            requestKey { "global" }
+        }
+        // Per-device ceiling, keyed by the authenticated handle.
+        register(RateLimitName("perHandle")) {
+            rateLimiter(limit = rateLimits.perHandlePerMinute, refillPeriod = 60.seconds)
+            requestKey { call -> call.principal<ScorePrincipal>()?.handle ?: "anonymous" }
         }
     }
 
@@ -124,40 +164,46 @@ fun Application.module(
             }
         }
 
-        // Authenticated API (device-key identity, MCG-10).
-        authenticate("score") {
-            // Register the device pseudonym (MCG-64). Idempotent; best-effort record.
-            post("/identity") {
-                val principal = call.principal<ScorePrincipal>()!!
-                val publicKey = principal.publicKey
-                    ?: return@post call.respond(HttpStatusCode.BadRequest, "no device key on principal")
-                registrar.register(principal.handle, publicKey)
-                call.respond(HttpStatusCode.NoContent)
-            }
+        // Authenticated API (device-key identity, MCG-10), rate-limited (MCG-78):
+        // the global "api" ceiling caps aggregate authenticated throughput (across all
+        // devices), and "perHandle" bounds each individual device.
+        rateLimit(RateLimitName("api")) {
+            authenticate("score") {
+                rateLimit(RateLimitName("perHandle")) {
+                    // Register the device pseudonym (MCG-64). Idempotent; best-effort record.
+                    post("/identity") {
+                        val principal = call.principal<ScorePrincipal>()!!
+                        val publicKey = principal.publicKey
+                            ?: return@post call.respond(HttpStatusCode.BadRequest, "no device key on principal")
+                        registrar.register(principal.handle, publicKey)
+                        call.respond(HttpStatusCode.NoContent)
+                    }
 
-            // Submit answers + timing, server re-scores (MCG-58).
-            post("/scores") {
-                val handle = call.principal<ScorePrincipal>()!!.handle
-                val submission = call.receive<ScoreSubmission>()
-                when (val outcome = score.submit(handle, submission, Instant.now())) {
-                    is ScoreOutcome.Scored -> call.respond(outcome.result)
-                    ScoreOutcome.WindowClosed -> call.respond(HttpStatusCode.Conflict, "leaderboard window is closed")
-                    ScoreOutcome.UnknownPack -> call.respond(HttpStatusCode.NotFound, "unknown pack")
-                }
-            }
+                    // Submit answers + timing, server re-scores (MCG-58).
+                    post("/scores") {
+                        val handle = call.principal<ScorePrincipal>()!!.handle
+                        val submission = call.receive<ScoreSubmission>()
+                        when (val outcome = score.submit(handle, submission, Instant.now())) {
+                            is ScoreOutcome.Scored -> call.respond(outcome.result)
+                            ScoreOutcome.WindowClosed -> call.respond(HttpStatusCode.Conflict, "leaderboard window is closed")
+                            ScoreOutcome.UnknownPack -> call.respond(HttpStatusCode.NotFound, "unknown pack")
+                        }
+                    }
 
-            // Weekly ranking read (MCG-59): top-N + the caller's own rank.
-            get("/leaderboard") {
-                val handle = call.principal<ScorePrincipal>()!!.handle
-                val packId = call.request.queryParameters["pack"]
-                val version = call.request.queryParameters["version"]?.toIntOrNull()
-                if (packId == null || version == null) {
-                    call.respond(HttpStatusCode.BadRequest, "query params 'pack' and 'version' are required")
-                    return@get
+                    // Weekly ranking read (MCG-59): top-N + the caller's own rank.
+                    get("/leaderboard") {
+                        val handle = call.principal<ScorePrincipal>()!!.handle
+                        val packId = call.request.queryParameters["pack"]
+                        val version = call.request.queryParameters["version"]?.toIntOrNull()
+                        if (packId == null || version == null) {
+                            call.respond(HttpStatusCode.BadRequest, "query params 'pack' and 'version' are required")
+                            return@get
+                        }
+                        val limit = call.request.queryParameters["limit"]?.toIntOrNull()?.coerceIn(1, MAX_LEADERBOARD_LIMIT)
+                            ?: DEFAULT_LEADERBOARD_LIMIT
+                        call.respond(leaderboard.page(packId, version, handle, limit))
+                    }
                 }
-                val limit = call.request.queryParameters["limit"]?.toIntOrNull()?.coerceIn(1, MAX_LEADERBOARD_LIMIT)
-                    ?: DEFAULT_LEADERBOARD_LIMIT
-                call.respond(leaderboard.page(packId, version, handle, limit))
             }
         }
     }

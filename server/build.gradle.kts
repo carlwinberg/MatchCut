@@ -10,6 +10,8 @@ dependencies {
     implementation(libs.ktor.server.core)
     implementation(libs.ktor.server.netty)
     implementation(libs.ktor.server.auth)
+    // MCG-78: per-handle + global rate limiting on the score API.
+    implementation(libs.ktor.server.rate.limit)
     // MCG-58: JSON content negotiation for the score API (the :protocol DTOs).
     implementation(libs.ktor.server.content.negotiation)
     implementation(libs.ktor.serialization.kotlinx.json)
