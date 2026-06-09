@@ -25,6 +25,13 @@ fun interface TokenProvider {
 }
 
 /**
+ * Build a [ScoreApiClient] with the platform Ktor client — keeps the Ktor engine
+ * type out of consumers (e.g. androidApp), which only see :shared's public API.
+ */
+fun scoreApiClient(baseUrl: String, tokens: TokenProvider): ScoreApiClient =
+    ScoreApiClient(createHttpClient(), baseUrl, tokens)
+
+/**
  * Client for the authenticated score API (MCG-61). Networking is **best-effort**:
  * no token, offline, or a non-2xx response all return null — play and reveal are
  * fully offline and are never blocked; only submission/board degrade.

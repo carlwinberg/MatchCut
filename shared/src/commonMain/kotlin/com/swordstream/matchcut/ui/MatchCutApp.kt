@@ -43,12 +43,16 @@ fun MatchCutApp(
     handle: String = "you",
     board: LeaderboardSource = SampleLeaderboardSource(),
     scoreSync: ScoreSync? = null,
+    onStart: suspend () -> Unit = {},
 ) {
     MatchCutTheme {
         var screen by remember { mutableStateOf(Screen.Home) }
         var controller by remember { mutableStateOf<PlayController?>(null) }
         var sessionScore by remember { mutableStateOf<SessionScore?>(null) }
         val c = controller
+
+        // Best-effort once-per-launch hook (e.g. register the device pseudonym).
+        LaunchedEffect(Unit) { onStart() }
 
         // Submit the finished run + reconcile provisional → confirmed (best-effort;
         // stays provisional offline / before MCG-10 wires a token).

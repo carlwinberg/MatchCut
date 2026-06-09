@@ -8,9 +8,12 @@ import com.swordstream.matchcut.cadence.PlayGate
 import com.swordstream.matchcut.data.DriverFactory
 import com.swordstream.matchcut.data.androidPackRepository
 import com.swordstream.matchcut.data.createDatabase
+import com.swordstream.matchcut.data.ScoreSync
+import com.swordstream.matchcut.data.scoreApiClient
 import com.swordstream.matchcut.engine.QuizEngine
 import com.swordstream.matchcut.identity.DeviceIdentity
 import com.swordstream.matchcut.identity.platformDeviceKeyStore
+import com.swordstream.matchcut.ui.ApiLeaderboardSource
 import com.swordstream.matchcut.ui.MatchCutApp
 import com.swordstream.matchcut.ui.PlayController
 import com.swordstream.matchcut.ui.homeInfoFor
@@ -42,13 +45,22 @@ class MainActivity : ComponentActivity() {
         val playState = PlayGate(db).stateFor(current)
         val home = homeInfoFor(pack, entries, today, playState)
 
-        // Anonymous device key (MCG-10): created on first launch, its public key is the
-        // pseudonymous handle shown on the board. The networked submit/register against
-        // the live score API is wired once the backend has a reachable base URL (MCG-9).
+        // Anonymous device key (MCG-10): created on first launch; its public key is the
+        // pseudonymous handle and signs each score submission. Wired to the live score
+        // backend (MCG-68): submit + re-scored leaderboard read + register.
         val identity = DeviceIdentity(platformDeviceKeyStore(), now = { System.currentTimeMillis() })
+        val scoreApi = scoreApiClient(SCORE_API_BASE_URL, identity.asTokenProvider())
+        val board = ApiLeaderboardSource(scoreApi, pack.id, pack.packVersion)
 
         setContent {
-            MatchCutApp(home = home, startSession = { PlayController(engine, pack) }, handle = identity.handle)
+            MatchCutApp(
+                home = home,
+                startSession = { PlayController(engine, pack) },
+                handle = identity.handle,
+                board = board,
+                scoreSync = ScoreSync(scoreApi),
+                onStart = { scoreApi.register() }, // best-effort device registration
+            )
         }
     }
 

@@ -7,6 +7,12 @@ import com.swordstream.matchcut.pack.PackEntity
 import com.swordstream.matchcut.pack.PackOption
 import com.swordstream.matchcut.pack.PackQuestion
 
+/**
+ * Base URL of the deployed score backend (MCG-68) — the live Scaleway Serverless
+ * Container. The client's submit / leaderboard / register calls target this.
+ */
+const val SCORE_API_BASE_URL = "https://matchcutc9568828-matchcut-server.functions.fnc.fr-par.scw.cloud/"
+
 /** Demo manifest entry for this week's pack (cadence dates) until the real fetch is wired. */
 fun sampleManifestEntry(): PackManifestEntry = PackManifestEntry(
     id = "noir_shadows_2026-w23",

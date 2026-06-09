@@ -86,12 +86,26 @@ the functional gate regardless.)
    5. **Smoke test** — `GET /health` and `GET /ready` over the public HTTPS
       endpoint (with retries for the JVM cold start). A green run means both pass.
 
+## Live deployment (MCG-68, 2026-06-09)
+
+Deployed locally from the dev machine (CI unavailable). Live:
+
+- Service: `https://matchcutc9568828-matchcut-server.functions.fnc.fr-par.scw.cloud`
+  — `/health` + `/ready` 200; a real device-key submit → re-score → leaderboard read
+  verified end-to-end.
+- The container **self-migrates on boot** (`MIGRATE_ON_START`) because the Serverless
+  SQL endpoint is only reachable from inside Scaleway, not from a deploy host.
+
+**Teardown** (stops all charges): from `infra/` on this machine, with the
+matchcut-terraform creds + `TF_VAR_db_secret_key` set,
+`terraform destroy`.
+
 ## State
 
-Terraform state for the backend is currently **local** (gitignored), separate from
-the pack bucket's state. For the CI apply to persist state across runs, migrate to
-a remote backend (Scaleway Object Storage, S3-compatible) — tracked as a follow-up;
-until then, run deploys from a single consistent checkout/state.
+Terraform state for the backend is **local** on the dev machine (`infra/`,
+gitignored) — so re-applies + `terraform destroy` must run from here. A remote
+backend (Scaleway Object Storage, S3-compatible) is the follow-up for multi-machine
+ops.
 
 ## Notes / follow-ups
 
