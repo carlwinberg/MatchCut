@@ -30,15 +30,13 @@ content repo to the `matchcut-packs` bucket — unrelated pipeline, unrelated cr
 These require **admin on `swordstream/MatchCut`** and **Scaleway IAM admin** — do
 them as the repo owner (`swordstreamuser`).
 
-### 1. Mint a `matchcut-terraform` API key
+### 1. Mint a `matchcut-terraform` API key (provisioning)
 
 The CI identity is the existing `matchcut-terraform` IAM application
-(`02b3a7da-…`), already granted, project-scoped to MatchCut: `ObjectStorage`,
-`ServerlessSQLDatabase`, `ContainerRegistry`, and `Containers` FullAccess (the
-`RelationalDatabases` grant from MCG-51 is now unused). Its application id is also
-the Serverless SQL connection username. Mint a fresh key for the deploy (keep it
-separate from the pack-publish key); the same secret key is the DB password
-(`TF_VAR_db_secret_key`):
+(`02b3a7da-…`), project-scoped to MatchCut: `ServerlessSQLDatabase`,
+`ContainerRegistry`, and `Containers` FullAccess (the `RelationalDatabases` grant
+from MCG-51 is now unused). This identity **provisions** infra only — since MCG-76
+it is **no longer the runtime DB credential**. Mint a fresh key for the deploy:
 
 ```bash
 scw iam api-key create application-id=02b3a7da-50b2-4887-bdcf-dafb289aab85 \
@@ -46,15 +44,42 @@ scw iam api-key create application-id=02b3a7da-50b2-4887-bdcf-dafb289aab85 \
 # -> capture access_key and secret_key (secret_key is shown ONCE)
 ```
 
+### 1b. Create the `matchcut-runtime` identity + its DB key (MCG-76)
+
+The container connects to Serverless SQL as a **dedicated least-privilege**
+application (`matchcut-runtime`, `iam.tf`) — only `ServerlessSQLDatabaseReadWrite`
+on the MatchCut project — so a container compromise can't reach the infra-admin /
+pack-publish surfaces. `matchcut-terraform` lacks IAM-management rights, so create
+the application + policy with an **IAM-capable admin identity** and import them
+(mirrors SpectraQC's `infra/terraform/iam.tf`):
+
+```bash
+# As an IAM-admin identity:
+scw iam application create name=matchcut-runtime \
+  description="MatchCut score container runtime — Serverless SQL only (MCG-76)" -o json
+# -> APP_ID
+scw iam policy create name=matchcut-runtime-sql application-id=$APP_ID \
+  rules.0.project-ids.0=75af3548-f2d7-4a8b-a15c-357959a54360 \
+  rules.0.permission-set-names.0=ServerlessSQLDatabaseReadWrite
+
+terraform import scaleway_iam_application.runtime $APP_ID
+terraform import scaleway_iam_policy.runtime_sql <policy-id>
+
+# The DB password is an API key of THIS application (NOT matchcut-terraform):
+scw iam api-key create application-id=$APP_ID description="MatchCut DB (runtime)" -o json
+# -> capture secret_key (shown ONCE) → TF_VAR_db_secret_key
+```
+
 ### 2. Set the repo secrets
 
 ```bash
-gh secret set SCW_TF_ACCESS_KEY -R swordstream/MatchCut   # paste access_key
-gh secret set SCW_TF_SECRET_KEY -R swordstream/MatchCut   # paste secret_key
+gh secret set SCW_TF_ACCESS_KEY -R swordstream/MatchCut   # paste matchcut-terraform access_key
+gh secret set SCW_TF_SECRET_KEY -R swordstream/MatchCut   # paste matchcut-terraform secret_key
 ```
 
 These are **separate** from the `matchcut-content` pack-publish creds
-(`SCW_ACCESS_KEY` / `SCW_SECRET_KEY`).
+(`SCW_ACCESS_KEY` / `SCW_SECRET_KEY`) and from the `matchcut-runtime` DB key
+(`TF_VAR_db_secret_key`, set at deploy).
 
 ### 3. Approver
 
@@ -80,8 +105,11 @@ the functional gate regardless.)
    2. **Build + push** the service image to the Scaleway registry, tagged with the
       commit SHA (immutable).
    3. **Migrate** — runs `:server:migrate` (Flyway, MCG-52) against the Serverless SQL
-      DB, authenticated with the IAM creds (username = `db_application_id`, password =
-      `TF_VAR_db_secret_key`).
+      DB, authenticated as the `matchcut-runtime` application (username =
+      `runtime_application_id`, password = `TF_VAR_db_secret_key`). Its
+      `ServerlessSQLDatabaseReadWrite` grant includes table-structure (DDL) edits, so
+      Flyway can apply migrations. (In practice the container also self-migrates on boot
+      via `MIGRATE_ON_START` — see the live-deploy note below.)
    4. **Phase-2 apply** — rolls the serverless container onto the pushed image tag.
    5. **Smoke test** — `GET /health` and `GET /ready` over the public HTTPS
       endpoint (with retries for the JVM cold start). A green run means both pass.

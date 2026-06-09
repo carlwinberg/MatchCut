@@ -4,6 +4,12 @@ variable "project_id" {
   default     = "75af3548-f2d7-4a8b-a15c-357959a54360"
 }
 
+variable "organization_id" {
+  description = "Scaleway organization id (the shared Swordstream org). Required so the IAM application/policy in iam.tf resolve to the right org (MCG-76)."
+  type        = string
+  default     = "16e0dc56-6099-47e2-879b-05e4ea84ad23"
+}
+
 variable "region" {
   description = "Scaleway region (EU invariant). fr-par / nl-ams / pl-waw are all EU."
   type        = string
@@ -22,14 +28,13 @@ variable "db_max_cpu" {
   default     = 4
 }
 
-variable "db_application_id" {
-  description = "IAM application whose id is the Serverless SQL connection username (it holds the ServerlessSQL permission). Defaults to matchcut-terraform."
-  type        = string
-  default     = "02b3a7da-50b2-4887-bdcf-dafb289aab85" # matchcut-terraform
-}
+# NB: the Serverless SQL connection username is no longer a variable — it is the
+# id of the dedicated, least-privilege `scaleway_iam_application.runtime` defined in
+# iam.tf (MCG-76), referenced directly in service.tf. Only the matching secret key
+# is supplied at deploy.
 
 variable "db_secret_key" {
-  description = "API secret key of db_application_id — the Serverless SQL connection password. Sensitive; supplied at deploy (TF_VAR_db_secret_key), never committed."
+  description = "API secret key of the matchcut-runtime application (iam.tf) — the Serverless SQL connection password (MCG-76). NOT a matchcut-terraform key. Minted out-of-band (Scaleway shows the secret once) and supplied at deploy as TF_VAR_db_secret_key; never committed."
   type        = string
   default     = ""
   sensitive   = true

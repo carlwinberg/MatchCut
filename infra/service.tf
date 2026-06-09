@@ -49,9 +49,12 @@ resource "scaleway_container" "server" {
 
   # The Serverless SQL connection (MCG-67), injected as runtime secrets — never
   # baked into the image. The service reads DATABASE_URL/USER/PASSWORD (MCG-54).
+  # The username is the dedicated, least-privilege `matchcut-runtime` application
+  # (MCG-76) — NOT the admin matchcut-terraform identity. The password is an API
+  # key minted for that application out-of-band (TF_VAR_db_secret_key).
   secret_environment_variables = {
     DATABASE_URL      = local.jdbc_url
-    DATABASE_USER     = var.db_application_id
+    DATABASE_USER     = scaleway_iam_application.runtime.id
     DATABASE_PASSWORD = var.db_secret_key
   }
 }
