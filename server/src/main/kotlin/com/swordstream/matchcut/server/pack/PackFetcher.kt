@@ -7,6 +7,10 @@ import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import java.security.MessageDigest
 
+/** No pack with this id+version exists in the manifest — a client/404 condition. */
+class PackNotFoundException(packId: String, packVersion: Int) :
+    RuntimeException("no manifest entry for $packId v$packVersion")
+
 /**
  * Fetches the pack-delivery manifest and pack files from the bucket and verifies
  * integrity (MCG-57). A size/sha256 mismatch **fails closed** — the re-scorer never
@@ -26,7 +30,7 @@ class PackFetcher(
     /** Download + verify the pack for ([packId], [packVersion]) against its manifest entry. */
     fun fetchVerifiedPack(packId: String, packVersion: Int): ByteArray {
         val entry = fetchManifest().packs.firstOrNull { it.id == packId && it.packVersion == packVersion }
-            ?: error("no manifest entry for $packId v$packVersion")
+            ?: throw PackNotFoundException(packId, packVersion)
         val bytes = getBytes(baseUrl + entry.file)
         require(bytes.size.toLong() == entry.size) {
             "size ${bytes.size} != manifest ${entry.size} for ${entry.file}"

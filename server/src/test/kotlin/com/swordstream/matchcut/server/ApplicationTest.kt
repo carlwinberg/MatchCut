@@ -1,8 +1,5 @@
 package com.swordstream.matchcut.server
 
-import com.swordstream.matchcut.server.auth.ScoreAuthVerifier
-import com.swordstream.matchcut.server.auth.ScorePrincipal
-import io.ktor.client.request.bearerAuth
 import io.ktor.client.request.get
 import io.ktor.client.request.post
 import io.ktor.client.statement.bodyAsText
@@ -42,24 +39,5 @@ class ApplicationTest {
         // Default seam rejects everything.
         application { module() }
         assertEquals(HttpStatusCode.Unauthorized, client.post("/scores").status)
-    }
-
-    @Test
-    fun scores_authenticatedReachesStub_501() = testApplication {
-        val verifier = ScoreAuthVerifier { token ->
-            if (token == "good-token") ScorePrincipal("player-1") else null
-        }
-        application { module(verifier = verifier) }
-
-        // Bad token → still 401.
-        assertEquals(
-            HttpStatusCode.Unauthorized,
-            client.post("/scores") { bearerAuth("nope") }.status,
-        )
-        // Good token passes the seam and hits the MCG-11 stub.
-        assertEquals(
-            HttpStatusCode.NotImplemented,
-            client.post("/scores") { bearerAuth("good-token") }.status,
-        )
     }
 }

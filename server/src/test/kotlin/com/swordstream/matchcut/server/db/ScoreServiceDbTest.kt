@@ -1,0 +1,109 @@
+package com.swordstream.matchcut.server.db
+
+import com.swordstream.matchcut.protocol.AnswerSubmission
+import com.swordstream.matchcut.protocol.ScoreSubmission
+import com.swordstream.matchcut.server.pack.PackFetcher
+import com.swordstream.matchcut.server.pack.PackKeyProvider
+import com.swordstream.matchcut.server.scoring.DbScoreService
+import com.swordstream.matchcut.server.scoring.ScoreOutcome
+import com.zaxxer.hikari.HikariDataSource
+import com.sun.net.httpserver.HttpServer
+import java.time.Instant
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import org.junit.Assume.assumeTrue
+
+/**
+ * The soft-board engine end to end (MCG-58) against a real Postgres + the real
+ * fixture pack key: re-scoring, ranking across players, the server-authoritative
+ * window, unknown packs, and idempotent re-submit.
+ */
+class ScoreServiceDbTest {
+
+    private val openNow = Instant.parse("2026-06-08T10:00:00Z")    // inside 2026-06-05..06-12
+    private val afterClose = Instant.parse("2026-07-01T00:00:00Z") // after the window
+
+    private var server: HttpServer? = null
+    private var ds: HikariDataSource? = null
+
+    @AfterTest fun cleanup() { server?.stop(0); ds?.close() }
+
+    private fun service(): DbScoreService {
+        val dbUrl = DbTestSupport.freshDatabase("mcg_score")
+        Migrations.migrate(dbUrl, DbTestSupport.user, DbTestSupport.password)
+        val (srv, baseUrl) = DbTestSupport.startPackServer()
+        server = srv
+        ds = DbTestSupport.dataSource(dbUrl)
+        val provider = PackKeyProvider(PackFetcher(baseUrl), PackRepository(ds!!))
+        return DbScoreService(provider, SubmissionRepository(ds!!))
+    }
+
+    private fun sub(option: String, elapsedMs: Long) = ScoreSubmission(
+        packId = "noir_shadows_2026-w23",
+        packVersion = 1,
+        answers = listOf(AnswerSubmission("q1", option, elapsedMs)),
+    )
+
+    private fun count(sql: String): Int =
+        ds!!.connection.use { c -> c.createStatement().use { st -> st.executeQuery(sql).use { it.next(); it.getInt(1) } } }
+
+    @Test
+    fun rescores_persists_and_ranks_across_players() {
+        assumeTrue(DbTestSupport.available)
+        val svc = service()
+
+        // Correct answer, fastest → score 1, rank 1.
+        val a = svc.submit("alice", sub("a", 1000), openNow)
+        assertEquals(ScoreOutcome.Scored::class, a::class)
+        a as ScoreOutcome.Scored
+        assertEquals(1, a.result.score); assertEquals(1, a.result.total); assertEquals(1, a.result.rank)
+
+        // Wrong answer → score 0, below Alice → rank 2.
+        val b = svc.submit("bob", sub("b", 500), openNow) as ScoreOutcome.Scored
+        assertEquals(0, b.result.score); assertEquals(2, b.result.rank)
+
+        // Correct but slower than Alice → same score, loses the tiebreak → rank 2 (Bob drops to 3).
+        val c = svc.submit("carol", sub("a", 2000), openNow) as ScoreOutcome.Scored
+        assertEquals(1, c.result.score); assertEquals(2, c.result.rank)
+
+        assertEquals(3, count("SELECT count(*) FROM submission"))
+        assertEquals(3, count("SELECT count(*) FROM leaderboard_entry"))
+        // Alice's row carries the server score + timing.
+        assertEquals(1, count("SELECT server_score FROM submission WHERE handle='alice'"))
+        assertEquals(1000, count("SELECT total_elapsed_ms FROM leaderboard_entry WHERE handle='alice'"))
+    }
+
+    @Test
+    fun rejects_outside_the_window_and_writes_nothing() {
+        assumeTrue(DbTestSupport.available)
+        val svc = service()
+        assertEquals(ScoreOutcome.WindowClosed, svc.submit("alice", sub("a", 1000), afterClose))
+        assertEquals(0, count("SELECT count(*) FROM submission"))
+        assertEquals(0, count("SELECT count(*) FROM leaderboard_entry"))
+    }
+
+    @Test
+    fun unknown_pack_is_reported() {
+        assumeTrue(DbTestSupport.available)
+        val svc = service()
+        val outcome = svc.submit(
+            "alice",
+            ScoreSubmission("does-not-exist", 1, listOf(AnswerSubmission("q1", "a", 10))),
+            openNow,
+        )
+        assertEquals(ScoreOutcome.UnknownPack, outcome)
+    }
+
+    @Test
+    fun resubmit_is_idempotent_one_row_latest_wins() {
+        assumeTrue(DbTestSupport.available)
+        val svc = service()
+        svc.submit("alice", sub("b", 800), openNow)   // first: wrong, score 0
+        val second = svc.submit("alice", sub("a", 900), openNow) as ScoreOutcome.Scored // re-submit: correct
+        assertEquals(1, second.result.score)
+        assertEquals(1, count("SELECT count(*) FROM submission WHERE handle='alice'"))
+        assertEquals(1, count("SELECT count(*) FROM leaderboard_entry WHERE handle='alice'"))
+        assertEquals(1, count("SELECT server_score FROM submission WHERE handle='alice'"))
+    }
+}

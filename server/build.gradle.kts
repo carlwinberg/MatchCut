@@ -10,6 +10,9 @@ dependencies {
     implementation(libs.ktor.server.core)
     implementation(libs.ktor.server.netty)
     implementation(libs.ktor.server.auth)
+    // MCG-58: JSON content negotiation for the score API (the :protocol DTOs).
+    implementation(libs.ktor.server.content.negotiation)
+    implementation(libs.ktor.serialization.kotlinx.json)
     implementation(libs.logback.classic)
     // Shared wire contract with the client (MCG-56) — one definition of the score
     // DTOs; brings the kotlinx.serialization runtime transitively.
@@ -29,6 +32,7 @@ dependencies {
 
     testImplementation(libs.kotlin.test.junit)
     testImplementation(libs.ktor.server.test.host)
+    testImplementation(libs.ktor.client.content.negotiation)
 }
 
 application {
