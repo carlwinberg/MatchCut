@@ -15,6 +15,7 @@ dependencyResolutionManagement {
     }
 }
 
+include(":protocol")
 include(":shared")
 include(":androidApp")
 include(":server")

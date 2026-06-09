@@ -33,6 +33,10 @@ kotlin {
             implementation(compose.material3)
             implementation(compose.ui)
 
+            // Shared wire contract with the server (MCG-56). api so the DTOs are
+            // visible to androidApp through :shared.
+            api(project(":protocol"))
+
             // Decided stack (skeleton wiring — MCG-22)
             implementation(libs.koin.core)
             implementation(libs.ktor.client.core)

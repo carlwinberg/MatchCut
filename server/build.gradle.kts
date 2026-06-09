@@ -10,6 +10,9 @@ dependencies {
     implementation(libs.ktor.server.netty)
     implementation(libs.ktor.server.auth)
     implementation(libs.logback.classic)
+    // Shared wire contract with the client (MCG-56) — one definition of the score
+    // DTOs; brings the kotlinx.serialization runtime transitively.
+    implementation(project(":protocol"))
     // MCG-52: schema migrations runner.
     implementation(libs.flyway.core)
     implementation(libs.flyway.postgresql)

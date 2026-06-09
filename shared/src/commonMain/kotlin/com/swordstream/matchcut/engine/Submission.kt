@@ -1,25 +1,12 @@
 package com.swordstream.matchcut.engine
 
-import kotlinx.serialization.Serializable
+import com.swordstream.matchcut.protocol.AnswerSubmission
+import com.swordstream.matchcut.protocol.ScoreSubmission
 
-@Serializable
-data class AnswerSubmission(
-    val questionId: String,
-    val chosenOptionId: String,
-    val elapsedMs: Long,
-)
-
-/**
- * What the client POSTs to the score API (MCG-11): the ordered answers + timing,
- * and **never a score**. The server re-scores against the pack key — a posted
- * score is never trusted (the soft-board invariant).
- */
-@Serializable
-data class ScoreSubmission(
-    val packId: String,
-    val packVersion: Int,
-    val answers: List<AnswerSubmission>,
-)
+// The wire DTOs (AnswerSubmission, ScoreSubmission) now live in the shared
+// :protocol module (MCG-56) so the client and server share one definition. The
+// client-side score-state model (SessionScore) and the session→submission mapping
+// stay here, since they depend on the engine's SessionResult.
 
 /** Build the submission from a finished session — answers + timing only. */
 fun SessionResult.toSubmission(): ScoreSubmission = ScoreSubmission(

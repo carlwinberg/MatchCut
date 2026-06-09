@@ -2,10 +2,10 @@ package com.swordstream.matchcut
 
 import com.swordstream.matchcut.data.AppJson
 import com.swordstream.matchcut.engine.AnswerResult
-import com.swordstream.matchcut.engine.ScoreSubmission
 import com.swordstream.matchcut.engine.SessionResult
 import com.swordstream.matchcut.engine.SessionScore
 import com.swordstream.matchcut.engine.toSubmission
+import com.swordstream.matchcut.protocol.ScoreSubmission
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
