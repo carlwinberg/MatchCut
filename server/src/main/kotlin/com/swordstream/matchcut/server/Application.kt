@@ -10,7 +10,10 @@ import com.swordstream.matchcut.server.db.isHealthy
 import com.swordstream.matchcut.server.db.toDataSource
 import com.swordstream.matchcut.server.pack.PackFetcher
 import com.swordstream.matchcut.server.pack.PackKeyProvider
+import com.swordstream.matchcut.server.db.LeaderboardRepository
+import com.swordstream.matchcut.server.scoring.DbLeaderboardReader
 import com.swordstream.matchcut.server.scoring.DbScoreService
+import com.swordstream.matchcut.server.scoring.LeaderboardReader
 import com.swordstream.matchcut.server.scoring.ScoreOutcome
 import com.swordstream.matchcut.server.scoring.ScoreService
 import io.ktor.http.HttpStatusCode
@@ -43,12 +46,14 @@ fun main() {
     val dataSource = config.toDataSource()
     val packKeys = PackKeyProvider(PackFetcher(config.packBaseUrl), PackRepository(dataSource))
     val scoreService = DbScoreService(packKeys, SubmissionRepository(dataSource))
+    val leaderboard = DbLeaderboardReader(LeaderboardRepository(dataSource))
     // Migrations are NOT run on boot — they're a discrete deploy step (MCG-52/55).
     embeddedServer(Netty, port = config.port, host = "0.0.0.0") {
         module(
             readiness = ReadinessCheck { dataSource.isHealthy() },
             verifier = RejectingScoreAuthVerifier,
             score = scoreService,
+            leaderboard = leaderboard,
         )
     }.start(wait = true)
 }
@@ -66,6 +71,7 @@ fun Application.module(
     readiness: ReadinessCheck = ReadinessCheck { true },
     verifier: ScoreAuthVerifier = RejectingScoreAuthVerifier,
     score: ScoreService = ScoreService { _, _, _ -> error("scoring not configured") },
+    leaderboard: LeaderboardReader = LeaderboardReader { _, _, _, _ -> error("leaderboard not configured") },
 ) {
     install(ContentNegotiation) { json() }
 
@@ -105,6 +111,23 @@ fun Application.module(
                     ScoreOutcome.UnknownPack -> call.respond(HttpStatusCode.NotFound, "unknown pack")
                 }
             }
+
+            // Weekly ranking read (MCG-59): top-N + the caller's own rank.
+            get("/leaderboard") {
+                val handle = call.principal<UserIdPrincipal>()!!.name
+                val packId = call.request.queryParameters["pack"]
+                val version = call.request.queryParameters["version"]?.toIntOrNull()
+                if (packId == null || version == null) {
+                    call.respond(HttpStatusCode.BadRequest, "query params 'pack' and 'version' are required")
+                    return@get
+                }
+                val limit = call.request.queryParameters["limit"]?.toIntOrNull()?.coerceIn(1, MAX_LEADERBOARD_LIMIT)
+                    ?: DEFAULT_LEADERBOARD_LIMIT
+                call.respond(leaderboard.page(packId, version, handle, limit))
+            }
         }
     }
 }
+
+private const val DEFAULT_LEADERBOARD_LIMIT = 20
+private const val MAX_LEADERBOARD_LIMIT = 100
