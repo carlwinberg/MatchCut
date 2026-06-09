@@ -119,16 +119,9 @@ jobs:
           docker build -t "$IMAGE" server/
           docker push "$IMAGE"
 
-      # Run DB migrations (MCG-52) against the Serverless SQL DB, with the IAM creds.
-      - name: Run migrations
-        run: |
-          URL="$(terraform -chdir=infra output -raw database_url)"
-          USER="$(terraform -chdir=infra output -raw database_app_user)"
-          PASS="$(terraform -chdir=infra output -raw database_app_password)"
-          export DATABASE_URL="$URL"
-          export DATABASE_USER="$USER"
-          export DATABASE_PASSWORD="$PASS"
-          ./gradlew :server:migrate --stacktrace
+      # NB: migrations are NOT run here. The Serverless SQL endpoint is only reachable
+      # from inside Scaleway, so the container self-migrates on boot (MIGRATE_ON_START,
+      # set on the container in service.tf) — idempotent via Flyway.
 
       # Phase 2 — full apply: create/roll the container onto the pushed image tag.
       - name: Apply service (deploy container)

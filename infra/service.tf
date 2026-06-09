@@ -41,6 +41,12 @@ resource "scaleway_container" "server" {
   http_option = "redirected" # force HTTPS (redirect http -> https).
   deploy      = true
 
+  # The Serverless SQL endpoint is only reachable from inside Scaleway, so the
+  # container self-migrates on boot (idempotent) rather than from the deploy host.
+  environment_variables = {
+    MIGRATE_ON_START = "true"
+  }
+
   # The Serverless SQL connection (MCG-67), injected as runtime secrets — never
   # baked into the image. The service reads DATABASE_URL/USER/PASSWORD (MCG-54).
   secret_environment_variables = {

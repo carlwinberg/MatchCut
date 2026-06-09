@@ -7,6 +7,7 @@ import com.swordstream.matchcut.server.auth.ScoreAuthVerifier
 import com.swordstream.matchcut.server.auth.ScorePrincipal
 import com.swordstream.matchcut.server.config.AppConfig
 import com.swordstream.matchcut.server.db.IdentityRepository
+import com.swordstream.matchcut.server.db.Migrations
 import com.swordstream.matchcut.server.db.PackRepository
 import com.swordstream.matchcut.server.db.SubmissionRepository
 import com.swordstream.matchcut.server.db.isHealthy
@@ -56,7 +57,13 @@ fun main() {
     val scoreService = DbScoreService(packKeys, SubmissionRepository(dataSource))
     val leaderboard = DbLeaderboardReader(LeaderboardRepository(dataSource))
     val identities = IdentityRepository(dataSource)
-    // Migrations are NOT run on boot — they're a discrete deploy step (MCG-52/55).
+    // Migrations normally run as a discrete deploy step (MCG-52/55). But the Serverless
+    // SQL endpoint is only reachable from inside Scaleway, so a deploy host can't run
+    // them — when MIGRATE_ON_START is set, the container self-migrates on boot
+    // (idempotent: Flyway is a no-op once the schema is current).
+    if (System.getenv("MIGRATE_ON_START").toBoolean()) {
+        Migrations.migrate(config.databaseUrl, config.databaseUser, config.databasePassword)
+    }
     embeddedServer(Netty, port = config.port, host = "0.0.0.0") {
         module(
             // Real device-key identity (MCG-63) now fills the seam left reject-all by MCG-54.
