@@ -1,6 +1,7 @@
 package com.swordstream.matchcut.server
 
 import com.swordstream.matchcut.protocol.ScoreSubmission
+import com.swordstream.matchcut.server.auth.DeviceKeyVerifier
 import com.swordstream.matchcut.server.auth.RejectingScoreAuthVerifier
 import com.swordstream.matchcut.server.auth.ScoreAuthVerifier
 import com.swordstream.matchcut.server.config.AppConfig
@@ -50,8 +51,9 @@ fun main() {
     // Migrations are NOT run on boot — they're a discrete deploy step (MCG-52/55).
     embeddedServer(Netty, port = config.port, host = "0.0.0.0") {
         module(
+            // Real device-key identity (MCG-63) now fills the seam left reject-all by MCG-54.
             readiness = ReadinessCheck { dataSource.isHealthy() },
-            verifier = RejectingScoreAuthVerifier,
+            verifier = DeviceKeyVerifier(),
             score = scoreService,
             leaderboard = leaderboard,
         )
