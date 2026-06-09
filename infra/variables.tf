@@ -10,38 +10,33 @@ variable "region" {
   default     = "fr-par"
 }
 
-variable "pg_engine" {
-  description = "Managed PostgreSQL engine version."
-  type        = string
-  default     = "PostgreSQL-15"
-}
-
-variable "db_node_type" {
-  description = "RDB node type. DB-DEV-S is the smallest — ample for a low-traffic weekly board."
-  type        = string
-  default     = "DB-DEV-S"
-}
-
 variable "db_name" {
-  description = "Application database name."
+  description = "Serverless SQL database name."
   type        = string
   default     = "matchcut"
 }
 
-variable "db_admin_user" {
-  description = "Bootstrap admin role created with the instance. The service never uses it."
-  type        = string
-  default     = "matchcut_admin"
+variable "db_max_cpu" {
+  description = "Max vCPU the Serverless SQL DB may burst to (min is 0 = scale-to-zero). Small is ample for a weekly board."
+  type        = number
+  default     = 4
 }
 
-variable "db_app_user" {
-  description = "Least-privilege application role the service and migrations connect as."
+variable "db_application_id" {
+  description = "IAM application whose id is the Serverless SQL connection username (it holds the ServerlessSQL permission). Defaults to matchcut-terraform."
   type        = string
-  default     = "matchcut_app"
+  default     = "02b3a7da-50b2-4887-bdcf-dafb289aab85" # matchcut-terraform
+}
+
+variable "db_secret_key" {
+  description = "API secret key of db_application_id — the Serverless SQL connection password. Sensitive; supplied at deploy (TF_VAR_db_secret_key), never committed."
+  type        = string
+  default     = ""
+  sensitive   = true
 }
 
 variable "server_image_tag" {
-  description = "Tag of the matchcut-server image in the registry. The deploy pipeline (MCG-55) pushes an immutable tag and passes it here; defaults to latest for plan."
+  description = "Tag of the matchcut-server image in the registry. The deploy pushes an immutable tag and passes it here; defaults to latest for plan."
   type        = string
   default     = "latest"
 }

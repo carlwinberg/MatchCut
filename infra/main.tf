@@ -1,15 +1,18 @@
 # Match Cut — backend infrastructure (epic MCG-9).
 #
-# MCG-51: managed PostgreSQL for the authoritative score/leaderboard store.
+# MCG-67: Scaleway Serverless SQL Database for the authoritative score/leaderboard
+# store — scale-to-zero, pay-per-use (replaces the always-on managed PostgreSQL from
+# MCG-51 to cut idle cost). PostgreSQL wire-compatible, so the schema, Flyway
+# migrations and queries are unchanged; only the resource + the IAM-based connection
+# differ.
 #
 # Lives in the MatchCut Scaleway PROJECT (75af3548-…) inside the shared Swordstream
 # org — NEVER the SpectraQC project. EU-native invariant: region fr-par.
 # Credentials come from the environment, never the repo:
 #   SCW_ACCESS_KEY, SCW_SECRET_KEY   (the matchcut-terraform scoped key)
 #
-# State is local + gitignored for now; durable remote state for the gated CI apply
-# is wired in MCG-55. This is a SEPARATE state dir from the pack bucket, which lives
-# in the content repo (matchcut-content/infra) — the two never share state.
+# State is local + gitignored for now; durable remote state is a follow-up. Separate
+# state dir from the pack bucket (matchcut-content/infra) — the two never share state.
 
 terraform {
   required_version = ">= 1.5"
@@ -17,10 +20,6 @@ terraform {
     scaleway = {
       source  = "scaleway/scaleway"
       version = "~> 2.0"
-    }
-    random = {
-      source  = "hashicorp/random"
-      version = "~> 3.6"
     }
   }
 }
@@ -31,69 +30,24 @@ provider "scaleway" {
   # access_key / secret_key from SCW_ACCESS_KEY / SCW_SECRET_KEY env vars.
 }
 
-# --- Managed PostgreSQL (MCG-51) ---------------------------------------------
+# --- Serverless SQL Database (MCG-67) ----------------------------------------
 
-# Passwords are generated, never authored, and only ever leave Terraform via the
-# sensitive DSN output. `special = false` keeps them URL-safe so the DSN needs no
-# percent-encoding downstream.
-resource "random_password" "admin" {
-  length  = 32
-  special = false
+# min_cpu = 0 → scales to zero when idle (near-€0 at rest); max_cpu caps burst.
+# Auth is IAM, not a DB password: the connection user is an IAM application id and
+# the password is one of its API secret keys (supplied at deploy, never committed) —
+# see the DSN assembly in outputs.tf.
+resource "scaleway_sdb_sql_database" "main" {
+  name       = var.db_name
+  region     = var.region
+  project_id = var.project_id
+  min_cpu    = 0
+  max_cpu    = var.db_max_cpu
 }
 
-resource "random_password" "app" {
-  length  = 32
-  special = false
-}
-
-resource "scaleway_rdb_instance" "main" {
-  name          = "matchcut-db"
-  region        = var.region
-  project_id    = var.project_id
-  engine        = var.pg_engine
-  node_type     = var.db_node_type
-  is_ha_cluster = false
-
-  # Bootstrap admin role. The service does NOT use this — it connects as the
-  # least-privilege app role below.
-  user_name = var.db_admin_user
-  password  = random_password.admin.result
-
-  tags = ["matchcut", "backend", "leaderboard"]
-}
-
-resource "scaleway_rdb_database" "main" {
-  instance_id = scaleway_rdb_instance.main.id
-  name        = var.db_name
-}
-
-# Least-privilege application role — NOT admin. The Ktor service (MCG-54) and the
-# migrations runner (MCG-52) both connect as this role.
-resource "scaleway_rdb_user" "app" {
-  instance_id = scaleway_rdb_instance.main.id
-  name        = var.db_app_user
-  password    = random_password.app.result
-  is_admin    = false
-}
-
-# ALL privileges on the application database (includes CREATE, so migrations can
-# build the schema) — but scoped to that one database, not instance-wide admin.
-resource "scaleway_rdb_privilege" "app" {
-  instance_id   = scaleway_rdb_instance.main.id
-  user_name     = scaleway_rdb_user.app.name
-  database_name = scaleway_rdb_database.main.name
-  permission    = "all"
-}
-
-# RDB is closed to the public internet by default. The deploy runner (dynamic
-# GitHub IPs) and the serverless container (dynamic egress) reach the DB over its
-# TLS-only public endpoint, so allow it — protection rests on sslmode=require + the
-# 32-char generated app password. Tighter Private-Network isolation is a follow-up.
-resource "scaleway_rdb_acl" "main" {
-  instance_id = scaleway_rdb_instance.main.id
-
-  acl_rules {
-    ip          = "0.0.0.0/0"
-    description = "deploy runner + serverless container (public TLS endpoint)"
-  }
+locals {
+  # The `endpoint` is a libpq URL: postgres[ql]://[creds@]HOST:PORT/DB[?params].
+  # IAM creds are supplied separately, so strip any embedded creds + query string and
+  # rebuild a clean JDBC URL (the server's Flyway runner + Hikari pool want jdbc:…).
+  sdb_host_path = regex("://(?:[^@/]+@)?([^?]+)", scaleway_sdb_sql_database.main.endpoint)[0]
+  jdbc_url      = "jdbc:postgresql://${local.sdb_host_path}?sslmode=require"
 }

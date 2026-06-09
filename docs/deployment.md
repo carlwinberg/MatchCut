@@ -1,9 +1,14 @@
 # Match Cut — backend deployment
 
-The score backend (Ktor service + managed Postgres) ships to **Scaleway, fr-par
-(EU)** via the `deploy` GitHub Actions workflow (`.github/workflows/deploy.yml`,
-MCG-55), which ties together the infrastructure (MCG-51/53), the schema migrations
-(MCG-52), and the service (MCG-54).
+The score backend (Ktor service + **Scaleway Serverless SQL Database**, MCG-67)
+ships to **Scaleway, fr-par (EU)**. `.github/workflows/deploy.yml` (MCG-55) encodes
+the recipe — build image → push → migrate → terraform apply → smoke-test.
+
+> **GitHub Actions is unavailable for this repo** (the account isn't upgraded), so
+> the deploy is **run locally** from the dev machine using the `scw` admin /
+> `matchcut-terraform` credentials — same steps as the workflow below. The local
+> runbook lives in **MCG-68**. The CI sections here apply only if Actions is ever
+> restored.
 
 This is the **dynamic** surface. The static weekly packs ship separately from the
 content repo to the `matchcut-packs` bucket — unrelated pipeline, unrelated creds.
@@ -29,8 +34,11 @@ them as the repo owner (`swordstreamuser`).
 
 The CI identity is the existing `matchcut-terraform` IAM application
 (`02b3a7da-…`), already granted, project-scoped to MatchCut: `ObjectStorage`,
-`RelationalDatabases`, `ContainerRegistry`, and `Containers` FullAccess. Mint a
-fresh key for the deploy pipeline (keep it separate from the pack-publish key):
+`ServerlessSQLDatabase`, `ContainerRegistry`, and `Containers` FullAccess (the
+`RelationalDatabases` grant from MCG-51 is now unused). Its application id is also
+the Serverless SQL connection username. Mint a fresh key for the deploy (keep it
+separate from the pack-publish key); the same secret key is the DB password
+(`TF_VAR_db_secret_key`):
 
 ```bash
 scw iam api-key create application-id=02b3a7da-50b2-4887-bdcf-dafb289aab85 \
@@ -67,12 +75,13 @@ the functional gate regardless.)
 2. The run opens an **approval issue** and waits. Comment **`approved`** to
    proceed (or `denied` to cancel).
 3. The job then, in order:
-   1. **Phase-1 apply** — registry namespace + Postgres (instance, db, app role,
-      privilege, ACL). Targeted; a no-op on later deploys.
+   1. **Phase-1 apply** — registry namespace + the Serverless SQL database. Targeted;
+      a no-op on later deploys.
    2. **Build + push** the service image to the Scaleway registry, tagged with the
       commit SHA (immutable).
-   3. **Migrate** — runs `:server:migrate` (Flyway, MCG-52) against the managed
-      Postgres as the app role.
+   3. **Migrate** — runs `:server:migrate` (Flyway, MCG-52) against the Serverless SQL
+      DB, authenticated with the IAM creds (username = `db_application_id`, password =
+      `TF_VAR_db_secret_key`).
    4. **Phase-2 apply** — rolls the serverless container onto the pushed image tag.
    5. **Smoke test** — `GET /health` and `GET /ready` over the public HTTPS
       endpoint (with retries for the JVM cold start). A green run means both pass.
@@ -86,8 +95,9 @@ until then, run deploys from a single consistent checkout/state.
 
 ## Notes / follow-ups
 
-- The Postgres ACL currently allows `0.0.0.0/0` (TLS-only endpoint + a 32-char
-  generated password). Tightening to a Scaleway Private Network between the
-  container and the DB is a hardening follow-up.
-- `min_scale = 0` means a JVM cold start on the first request after idle; fine for
-  a weekly board, revisit if it bites.
+- **Serverless SQL is PostgreSQL wire-compatible**, accessed over a TLS public
+  endpoint with IAM auth (no ACL / private network to manage). Confirm at first
+  deploy that Flyway's migration lock + the schema apply cleanly (any
+  serverless-engine compatibility quirk surfaces at the first `:server:migrate`).
+- `min_cpu = 0` on the DB and `min_scale = 0` on the container both mean a cold
+  start on the first request after idle; fine for a weekly board, revisit if it bites.

@@ -1,41 +1,32 @@
-# Non-sensitive connection coordinates — safe to surface for the deploy pipeline
-# (MCG-55) to assemble per-step config. The password and full DSN are sensitive.
+# Connection coordinates for the deploy (migrations + the container's secret env).
+# The Serverless SQL DB has no DB-managed password — auth is IAM (username = the
+# application id, password = its API secret key), so the credentials are inputs
+# (var.db_application_id / var.db_secret_key), not generated here.
 
-output "database_host" {
-  description = "Public host of the managed PostgreSQL instance."
-  value       = scaleway_rdb_instance.main.endpoint_ip
+output "database_endpoint" {
+  description = "Raw Serverless SQL endpoint (libpq connection string, no credentials)."
+  value       = scaleway_sdb_sql_database.main.endpoint
 }
 
-output "database_port" {
-  description = "PostgreSQL port on the public endpoint."
-  value       = scaleway_rdb_instance.main.endpoint_port
-}
-
-output "database_name" {
-  value = scaleway_rdb_database.main.name
+output "database_url" {
+  description = "JDBC URL for the server (Flyway + Hikari). Credentials are passed separately."
+  value       = local.jdbc_url
 }
 
 output "database_app_user" {
-  value = scaleway_rdb_user.app.name
+  description = "Serverless SQL connection username = the IAM application id."
+  value       = var.db_application_id
 }
 
 output "database_app_password" {
-  description = "App-role password. Sensitive — never committed; fed to the service/migrations as a secret."
+  description = "Serverless SQL connection password = the IAM API secret key. Sensitive; never committed."
   sensitive   = true
-  value       = random_password.app.result
+  value       = var.db_secret_key
 }
 
-# The DSN the Ktor service (MCG-54) and migrations runner (MCG-52) connect with.
-# sslmode=require — Scaleway RDB enforces TLS on the public endpoint.
+# Full libpq DSN, for reference / psql. Sensitive — embeds the secret key.
 output "database_dsn" {
-  description = "App-role PostgreSQL DSN. Sensitive — surfaced only as a TF output, never committed."
+  description = "libpq DSN (postgresql://user:key@host/db?sslmode=require). Sensitive."
   sensitive   = true
-  value = format(
-    "postgresql://%s:%s@%s:%d/%s?sslmode=require",
-    scaleway_rdb_user.app.name,
-    random_password.app.result,
-    scaleway_rdb_instance.main.endpoint_ip,
-    scaleway_rdb_instance.main.endpoint_port,
-    scaleway_rdb_database.main.name,
-  )
+  value       = "postgresql://${var.db_application_id}:${var.db_secret_key}@${local.sdb_host_path}?sslmode=require"
 }

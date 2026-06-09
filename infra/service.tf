@@ -41,7 +41,13 @@ resource "scaleway_container" "server" {
   http_option = "redirected" # force HTTPS (redirect http -> https).
   deploy      = true
 
-  # DB DSN + auth secrets are injected as secret_environment_variables in MCG-54.
+  # The Serverless SQL connection (MCG-67), injected as runtime secrets — never
+  # baked into the image. The service reads DATABASE_URL/USER/PASSWORD (MCG-54).
+  secret_environment_variables = {
+    DATABASE_URL      = local.jdbc_url
+    DATABASE_USER     = var.db_application_id
+    DATABASE_PASSWORD = var.db_secret_key
+  }
 }
 
 output "service_url" {

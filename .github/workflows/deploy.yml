@@ -97,21 +97,15 @@ jobs:
         working-directory: infra
         run: terraform init -input=false
 
-      # Phase 1 — ensure the registry + DB exist BEFORE we can push an image or
-      # migrate. (The container needs the image to exist at apply, so it comes in
-      # phase 2.) Targeted apply; a no-op on subsequent deploys.
+      # Phase 1 — ensure the registry + Serverless SQL DB exist BEFORE we can push an
+      # image or migrate. (The container needs the image to exist at apply, so it
+      # comes in phase 2.) Targeted apply; a no-op on subsequent deploys.
       - name: Apply registry + database
         working-directory: infra
         run: |
           terraform apply -input=false -auto-approve \
-            -target=random_password.admin \
-            -target=random_password.app \
             -target=scaleway_registry_namespace.main \
-            -target=scaleway_rdb_instance.main \
-            -target=scaleway_rdb_database.main \
-            -target=scaleway_rdb_user.app \
-            -target=scaleway_rdb_privilege.app \
-            -target=scaleway_rdb_acl.main
+            -target=scaleway_sdb_sql_database.main
 
       - name: Build server distribution
         run: ./gradlew :server:installDist --stacktrace
@@ -125,15 +119,13 @@ jobs:
           docker build -t "$IMAGE" server/
           docker push "$IMAGE"
 
-      # Run DB migrations (MCG-52) against the managed Postgres, as the app role.
+      # Run DB migrations (MCG-52) against the Serverless SQL DB, with the IAM creds.
       - name: Run migrations
         run: |
-          HOST="$(terraform -chdir=infra output -raw database_host)"
-          PORT="$(terraform -chdir=infra output -raw database_port)"
-          NAME="$(terraform -chdir=infra output -raw database_name)"
+          URL="$(terraform -chdir=infra output -raw database_url)"
           USER="$(terraform -chdir=infra output -raw database_app_user)"
           PASS="$(terraform -chdir=infra output -raw database_app_password)"
-          export DATABASE_URL="jdbc:postgresql://${HOST}:${PORT}/${NAME}?sslmode=require"
+          export DATABASE_URL="$URL"
           export DATABASE_USER="$USER"
           export DATABASE_PASSWORD="$PASS"
           ./gradlew :server:migrate --stacktrace
