@@ -13,7 +13,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -74,9 +73,10 @@ class ApiLeaderboardSource(
 }
 
 /**
- * Leaderboard / your-rank surface + pseudonymous-handle entry (MCG-43). Your row
- * is highlighted; while your score is provisional (local, not yet server-confirmed
- * per MCG-39) it carries a "provisional" tag.
+ * Leaderboard / your-rank surface (MCG-43). Your row is highlighted; while your
+ * score is provisional (local, not yet server-confirmed per MCG-39) it carries a
+ * "provisional" tag. The handle is the device-derived pseudonym (MCG-10) — shown,
+ * not entered: there is no sign-in and no chosen nickname.
  */
 @Composable
 fun LeaderboardScreen(
@@ -84,7 +84,6 @@ fun LeaderboardScreen(
     handle: String,
     provisional: Boolean,
     rows: List<LeaderboardRow>,
-    onHandleChange: (String) -> Unit,
     onBack: () -> Unit,
 ) {
     Surface(modifier = Modifier.fillMaxSize()) {
@@ -96,12 +95,10 @@ fun LeaderboardScreen(
             Text(weekTitle, style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurface)
             Spacer(Modifier.height(20.dp))
 
-            OutlinedTextField(
-                value = handle,
-                onValueChange = onHandleChange,
-                label = { Text("Your handle") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
+            Text(
+                "Playing as $handle",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(20.dp))
 

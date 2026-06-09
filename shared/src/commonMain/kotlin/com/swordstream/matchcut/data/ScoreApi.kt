@@ -39,6 +39,18 @@ class ScoreApiClient(
 ) {
     private val base = if (baseUrl.endsWith("/")) baseUrl else "$baseUrl/"
 
+    /** Register the device pseudonym (POST /identity); best-effort, returns success. */
+    suspend fun register(): Boolean {
+        val token = tokens.token() ?: return false
+        return try {
+            httpClient.post("${base}identity") {
+                header(HttpHeaders.Authorization, "Bearer $token")
+            }.status.isSuccess()
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
     /** Submit answers + timing; returns the server's authoritative [ScoreResult], or null. */
     suspend fun submit(submission: ScoreSubmission): ScoreResult? {
         val token = tokens.token() ?: return null

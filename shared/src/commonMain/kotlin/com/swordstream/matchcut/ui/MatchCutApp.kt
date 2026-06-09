@@ -40,13 +40,13 @@ private enum class Screen { Home, Play, Board }
 fun MatchCutApp(
     home: HomeInfo,
     startSession: () -> PlayController,
+    handle: String = "you",
     board: LeaderboardSource = SampleLeaderboardSource(),
     scoreSync: ScoreSync? = null,
 ) {
     MatchCutTheme {
         var screen by remember { mutableStateOf(Screen.Home) }
         var controller by remember { mutableStateOf<PlayController?>(null) }
-        var handle by remember { mutableStateOf("newcomer") }
         var sessionScore by remember { mutableStateOf<SessionScore?>(null) }
         val c = controller
 
@@ -84,7 +84,6 @@ fun MatchCutApp(
                 handle = handle,
                 provisional = provisional, // clears once the server confirms the score
                 rows = rows,
-                onHandleChange = { handle = it },
                 onBack = { screen = Screen.Home },
             )
 
