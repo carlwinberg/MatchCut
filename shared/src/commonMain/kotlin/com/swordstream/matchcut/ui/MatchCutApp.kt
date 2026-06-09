@@ -11,8 +11,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -20,22 +22,49 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.swordstream.matchcut.data.ScoreSync
 import com.swordstream.matchcut.engine.SessionResult
+import com.swordstream.matchcut.engine.SessionScore
 
 private enum class Screen { Home, Play, Board }
 
-/** App root (MCG-47): home → play → result → leaderboard. */
+/**
+ * App root (MCG-47): home → play → result → leaderboard.
+ *
+ * [board] reads the weekly standings; [scoreSync], when provided (it needs an auth
+ * token, which is MCG-10), submits the finished run and reconciles the provisional
+ * local score to the server's authoritative re-score. Both default to the offline
+ * sample behaviour so the app runs before identity lands.
+ */
 @Composable
 fun MatchCutApp(
     home: HomeInfo,
     startSession: () -> PlayController,
     board: LeaderboardSource = SampleLeaderboardSource(),
+    scoreSync: ScoreSync? = null,
 ) {
     MatchCutTheme {
         var screen by remember { mutableStateOf(Screen.Home) }
         var controller by remember { mutableStateOf<PlayController?>(null) }
         var handle by remember { mutableStateOf("newcomer") }
+        var sessionScore by remember { mutableStateOf<SessionScore?>(null) }
         val c = controller
+
+        // Submit the finished run + reconcile provisional → confirmed (best-effort;
+        // stays provisional offline / before MCG-10 wires a token).
+        val result = c?.result
+        LaunchedEffect(result, scoreSync) {
+            sessionScore = when {
+                result == null -> null
+                scoreSync != null -> scoreSync.submitAndReconcile(result)
+                else -> SessionScore.Provisional(result.localScore)
+            }
+        }
+        val scoreToShow = sessionScore?.display ?: home.alreadyPlayedScore ?: 0
+        val provisional = sessionScore?.isConfirmed?.not() ?: true
+        val rows by produceState(emptyList<LeaderboardRow>(), screen, handle, scoreToShow) {
+            value = if (screen == Screen.Board) board.standings(handle, scoreToShow) else emptyList()
+        }
 
         when {
             screen == Screen.Play && c != null && c.result == null -> PlayScreen(
@@ -53,8 +82,8 @@ fun MatchCutApp(
             screen == Screen.Board -> LeaderboardScreen(
                 weekTitle = home.title ?: "This week",
                 handle = handle,
-                provisional = true, // local score not yet server-confirmed (MCG-39/11)
-                rows = board.standings(handle, c?.result?.localScore ?: home.alreadyPlayedScore ?: 0),
+                provisional = provisional, // clears once the server confirms the score
+                rows = rows,
                 onHandleChange = { handle = it },
                 onBack = { screen = Screen.Home },
             )

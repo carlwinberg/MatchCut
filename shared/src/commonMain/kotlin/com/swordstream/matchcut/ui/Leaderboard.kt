@@ -27,26 +27,49 @@ import androidx.compose.ui.unit.dp
 data class LeaderboardRow(val rank: Int, val handle: String, val score: Int, val isYou: Boolean)
 
 /**
- * Source of leaderboard standings. The stub ships sample rows; MCG-11 swaps in
- * the real score API behind this same interface with no UI change.
+ * Source of leaderboard standings. The stub ships sample rows; [ApiLeaderboardSource]
+ * (MCG-61) reads the real score API behind this same interface. Suspending because
+ * the real source is networked (the only networked moment besides submission).
  */
 interface LeaderboardSource {
-    fun standings(yourHandle: String, yourScore: Int): List<LeaderboardRow>
+    suspend fun standings(yourHandle: String, yourScore: Int): List<LeaderboardRow>
 }
 
-/** Sample standings so the surface is demoable before the backend (MCG-11). */
+/** Sample standings so the surface is demoable before identity lands (MCG-10). */
 class SampleLeaderboardSource : LeaderboardSource {
     private val others = listOf(
         "noirhound" to 3, "venetianblind" to 3, "wilder_stan" to 2,
         "dietrichson" to 2, "neon_alley" to 2, "phyllis" to 1, "gumshoe" to 1,
     )
 
-    override fun standings(yourHandle: String, yourScore: Int): List<LeaderboardRow> {
+    override suspend fun standings(yourHandle: String, yourScore: Int): List<LeaderboardRow> {
         data class Entry(val handle: String, val score: Int, val isYou: Boolean)
         val all = others.map { Entry(it.first, it.second, false) } + Entry(yourHandle, yourScore, true)
         // ties broken in your favour so a fresh run sits at the top of its band
         return all.sortedWith(compareByDescending<Entry> { it.score }.thenByDescending { it.isYou })
             .mapIndexed { i, e -> LeaderboardRow(i + 1, e.handle, e.score, e.isYou) }
+    }
+}
+
+/**
+ * Real leaderboard source (MCG-61): reads `GET /leaderboard` via [ScoreApiClient]
+ * and maps the LeaderboardPage to rows, marking the caller's own row and appending
+ * "you" if outside the top-N. Returns an empty board on any failure — never throws.
+ */
+class ApiLeaderboardSource(
+    private val client: com.swordstream.matchcut.data.ScoreApiClient,
+    private val packId: String,
+    private val packVersion: Int,
+) : LeaderboardSource {
+    override suspend fun standings(yourHandle: String, yourScore: Int): List<LeaderboardRow> {
+        val page = client.leaderboard(packId, packVersion) ?: return emptyList()
+        val rows = page.top.map { LeaderboardRow(it.rank, it.handle, it.score, isYou = it.handle == yourHandle) }
+        val you = page.you
+        return if (you != null && rows.none { it.isYou }) {
+            rows + LeaderboardRow(you.rank, you.handle, you.score, isYou = true)
+        } else {
+            rows
+        }
     }
 }
 
