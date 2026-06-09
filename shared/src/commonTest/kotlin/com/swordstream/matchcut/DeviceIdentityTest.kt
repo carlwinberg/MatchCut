@@ -30,7 +30,9 @@ private class FakeKeyStore(
 class DeviceIdentityTest {
 
     private val store = FakeKeyStore()
-    private val identity = DeviceIdentity(store, now = { 1_700_000_000_000 })
+    // Fixed nonce so two mints are byte-identical (the bearer-credential test below
+    // compares against a freshly minted token); production uses a random nonce.
+    private val identity = DeviceIdentity(store, now = { 1_700_000_000_000 }, nonce = { "fixed-nonce" })
 
     @Test
     fun handle_is_derived_from_the_device_public_key() {
@@ -42,6 +44,8 @@ class DeviceIdentityTest {
         val parsed = DeviceAssertion.parse(identity.mintAssertion())!!
         assertEquals(store.pub.toByteString().base64Url(), parsed.payload.pk)
         assertEquals(1_700_000_000_000, parsed.payload.iat)
+        assertEquals("fixed-nonce", parsed.payload.jti)
+        assertEquals(DeviceAssertion.AUDIENCE, parsed.payload.aud)
         assertTrue(store.sig.contentEquals(parsed.signature))
     }
 

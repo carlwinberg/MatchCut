@@ -18,6 +18,19 @@ data class DeviceAssertionPayload(
     val pk: String,
     /** issued-at, epoch millis — the server bounds its freshness to limit replay. */
     val iat: Long,
+    /**
+     * Unique per assertion (a nonce). The server records each accepted [jti] and
+     * rejects a repeat within the freshness window, so a captured assertion is
+     * single-use and can't be replayed (MCG-77). Required: a token without one
+     * fails to parse and is rejected.
+     */
+    val jti: String,
+    /**
+     * Intended audience — pins the assertion to the score service so a token signed
+     * for another purpose can't be presented here (MCG-77). The server accepts only
+     * [DeviceAssertion.AUDIENCE].
+     */
+    val aud: String,
 )
 
 /**
@@ -28,6 +41,9 @@ data class DeviceAssertionPayload(
  */
 object DeviceAssertion {
     private val json = Json
+
+    /** The only audience the score service accepts in a device assertion (MCG-77). */
+    const val AUDIENCE = "matchcut-score"
 
     fun encodePayload(payload: DeviceAssertionPayload): String =
         json.encodeToString(DeviceAssertionPayload.serializer(), payload).encodeUtf8().base64Url()

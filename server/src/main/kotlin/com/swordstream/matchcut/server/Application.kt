@@ -6,6 +6,7 @@ import com.swordstream.matchcut.server.auth.RejectingScoreAuthVerifier
 import com.swordstream.matchcut.server.auth.ScoreAuthVerifier
 import com.swordstream.matchcut.server.auth.ScorePrincipal
 import com.swordstream.matchcut.server.config.AppConfig
+import com.swordstream.matchcut.server.db.DbNonceStore
 import com.swordstream.matchcut.server.db.IdentityRepository
 import com.swordstream.matchcut.server.db.Migrations
 import com.swordstream.matchcut.server.db.PackRepository
@@ -57,6 +58,9 @@ fun main() {
     val scoreService = DbScoreService(packKeys, SubmissionRepository(dataSource))
     val leaderboard = DbLeaderboardReader(LeaderboardRepository(dataSource))
     val identities = IdentityRepository(dataSource)
+    // Postgres-backed single-use nonce store so assertion replay protection (MCG-77)
+    // holds across the scale-to-zero / multi-instance fleet, not just per process.
+    val nonces = DbNonceStore(dataSource)
     // Migrations normally run as a discrete deploy step (MCG-52/55). But the Serverless
     // SQL endpoint is only reachable from inside Scaleway, so a deploy host can't run
     // them — when MIGRATE_ON_START is set, the container self-migrates on boot
@@ -68,7 +72,7 @@ fun main() {
         module(
             // Real device-key identity (MCG-63) now fills the seam left reject-all by MCG-54.
             readiness = ReadinessCheck { dataSource.isHealthy() },
-            verifier = DeviceKeyVerifier(),
+            verifier = DeviceKeyVerifier(nonces = nonces),
             score = scoreService,
             leaderboard = leaderboard,
             registrar = IdentityRegistrar { handle, publicKey ->
