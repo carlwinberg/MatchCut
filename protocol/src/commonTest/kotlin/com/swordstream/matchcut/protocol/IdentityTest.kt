@@ -21,7 +21,12 @@ class IdentityTest {
 
     @Test
     fun token_round_trips_payload_and_signature() {
-        val payload = DeviceAssertionPayload(pk = "AAECAwQF", iat = 1_700_000_000_000)
+        val payload = DeviceAssertionPayload(
+            pk = "AAECAwQF",
+            iat = 1_700_000_000_000,
+            jti = "nonce-123",
+            aud = DeviceAssertion.AUDIENCE,
+        )
         val encoded = DeviceAssertion.encodePayload(payload)
         val signature = byteArrayOf(10, 20, 30, 40)
         val token = DeviceAssertion.token(encoded, signature)
@@ -47,7 +52,7 @@ class IdentityTest {
     fun payload_public_key_decodes_back_to_bytes() {
         val raw = byteArrayOf(1, 2, 3, 4, 5)
         val encodedPk = okio.ByteString.of(*raw).base64Url()
-        val payload = DeviceAssertionPayload(pk = encodedPk, iat = 1)
+        val payload = DeviceAssertionPayload(pk = encodedPk, iat = 1, jti = "n", aud = DeviceAssertion.AUDIENCE)
         assertTrue(raw.contentEquals(payload.publicKeyBytes()!!))
     }
 }

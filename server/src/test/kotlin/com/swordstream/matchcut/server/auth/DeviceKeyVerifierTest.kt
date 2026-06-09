@@ -9,8 +9,10 @@ import java.security.Signature
 import java.time.Duration
 import java.time.Instant
 import java.util.Base64
+import java.util.UUID
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
 /**
@@ -29,9 +31,16 @@ class DeviceKeyVerifierTest {
     private fun ecKeyPair(): KeyPair =
         KeyPairGenerator.getInstance("EC").apply { initialize(256) }.generateKeyPair()
 
-    private fun mintToken(kp: KeyPair, iat: Instant): String {
+    private fun mintToken(
+        kp: KeyPair,
+        iat: Instant,
+        jti: String = UUID.randomUUID().toString(),
+        aud: String = DeviceAssertion.AUDIENCE,
+    ): String {
         val pk = Base64.getUrlEncoder().encodeToString(kp.public.encoded)
-        val encoded = DeviceAssertion.encodePayload(DeviceAssertionPayload(pk = pk, iat = iat.toEpochMilli()))
+        val encoded = DeviceAssertion.encodePayload(
+            DeviceAssertionPayload(pk = pk, iat = iat.toEpochMilli(), jti = jti, aud = aud),
+        )
         val sig = Signature.getInstance("SHA256withECDSA").run {
             initSign(kp.private); update(DeviceAssertion.signingInput(encoded)); sign()
         }
@@ -68,11 +77,27 @@ class DeviceKeyVerifierTest {
         val other = ecKeyPair()
         // Payload advertises `other`'s public key, but the signature is `signer`'s.
         val pk = Base64.getUrlEncoder().encodeToString(other.public.encoded)
-        val encoded = DeviceAssertion.encodePayload(DeviceAssertionPayload(pk = pk, iat = now.toEpochMilli()))
+        val encoded = DeviceAssertion.encodePayload(
+            DeviceAssertionPayload(pk = pk, iat = now.toEpochMilli(), jti = "n", aud = DeviceAssertion.AUDIENCE),
+        )
         val sig = Signature.getInstance("SHA256withECDSA").run {
             initSign(signer.private); update(DeviceAssertion.signingInput(encoded)); sign()
         }
         assertNull(verifier.verify(DeviceAssertion.token(encoded, sig)))
+    }
+
+    @Test
+    fun replayed_assertion_is_rejected() {
+        val kp = ecKeyPair()
+        val token = mintToken(kp, now) // a fixed token (single jti)
+        assertNotNull(verifier.verify(token), "first presentation is accepted")
+        assertNull(verifier.verify(token), "the same assertion presented again is a replay")
+    }
+
+    @Test
+    fun wrong_audience_is_rejected() {
+        val kp = ecKeyPair()
+        assertNull(verifier.verify(mintToken(kp, now, aud = "some-other-service")))
     }
 
     @Test

@@ -37,7 +37,9 @@ class DeviceKeyStoreInteropTest {
     fun minted_device_assertion_verifies_like_the_server_does() {
         // Build the assertion exactly as the client will (MCG-66).
         val pk = Base64.getUrlEncoder().encodeToString(store.publicKey())
-        val encoded = DeviceAssertion.encodePayload(DeviceAssertionPayload(pk = pk, iat = 1_700_000_000_000))
+        val encoded = DeviceAssertion.encodePayload(
+            DeviceAssertionPayload(pk = pk, iat = 1_700_000_000_000, jti = "interop-nonce", aud = DeviceAssertion.AUDIENCE),
+        )
         val signature = store.sign(DeviceAssertion.signingInput(encoded))
         val token = DeviceAssertion.token(encoded, signature)
 
