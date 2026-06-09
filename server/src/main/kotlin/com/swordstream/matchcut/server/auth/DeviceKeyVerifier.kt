@@ -37,7 +37,7 @@ class DeviceKeyVerifier(
         val signedBytes = DeviceAssertion.signingInput(parsed.encodedPayload)
         if (!verifySignature(publicKey, signedBytes, parsed.signature)) return null
 
-        return ScorePrincipal(handleFor(publicKey))
+        return ScorePrincipal(handle = handleFor(publicKey), publicKey = publicKey)
     }
 
     private fun verifySignature(publicKeyX509: ByteArray, data: ByteArray, signature: ByteArray): Boolean =

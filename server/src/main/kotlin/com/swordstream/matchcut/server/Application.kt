@@ -4,7 +4,9 @@ import com.swordstream.matchcut.protocol.ScoreSubmission
 import com.swordstream.matchcut.server.auth.DeviceKeyVerifier
 import com.swordstream.matchcut.server.auth.RejectingScoreAuthVerifier
 import com.swordstream.matchcut.server.auth.ScoreAuthVerifier
+import com.swordstream.matchcut.server.auth.ScorePrincipal
 import com.swordstream.matchcut.server.config.AppConfig
+import com.swordstream.matchcut.server.db.IdentityRepository
 import com.swordstream.matchcut.server.db.PackRepository
 import com.swordstream.matchcut.server.db.SubmissionRepository
 import com.swordstream.matchcut.server.db.isHealthy
@@ -22,7 +24,6 @@ import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.Application
 import io.ktor.server.application.install
 import io.ktor.server.auth.Authentication
-import io.ktor.server.auth.UserIdPrincipal
 import io.ktor.server.auth.authenticate
 import io.ktor.server.auth.bearer
 import io.ktor.server.auth.principal
@@ -36,6 +37,12 @@ import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
 import java.time.Instant
+import java.util.Base64
+
+/** Records a device-key registration (MCG-64). Injected so the route is testable without a DB. */
+fun interface IdentityRegistrar {
+    fun register(handle: String, publicKey: ByteArray)
+}
 
 /**
  * Score-backend service. DB-backed readiness, an authenticated score API, and the
@@ -48,6 +55,7 @@ fun main() {
     val packKeys = PackKeyProvider(PackFetcher(config.packBaseUrl), PackRepository(dataSource))
     val scoreService = DbScoreService(packKeys, SubmissionRepository(dataSource))
     val leaderboard = DbLeaderboardReader(LeaderboardRepository(dataSource))
+    val identities = IdentityRepository(dataSource)
     // Migrations are NOT run on boot — they're a discrete deploy step (MCG-52/55).
     embeddedServer(Netty, port = config.port, host = "0.0.0.0") {
         module(
@@ -56,6 +64,9 @@ fun main() {
             verifier = DeviceKeyVerifier(),
             score = scoreService,
             leaderboard = leaderboard,
+            registrar = IdentityRegistrar { handle, publicKey ->
+                identities.upsert(Base64.getUrlEncoder().encodeToString(publicKey), handle)
+            },
         )
     }.start(wait = true)
 }
@@ -74,16 +85,16 @@ fun Application.module(
     verifier: ScoreAuthVerifier = RejectingScoreAuthVerifier,
     score: ScoreService = ScoreService { _, _, _ -> error("scoring not configured") },
     leaderboard: LeaderboardReader = LeaderboardReader { _, _, _, _ -> error("leaderboard not configured") },
+    registrar: IdentityRegistrar = IdentityRegistrar { _, _ -> },
 ) {
     install(ContentNegotiation) { json() }
 
     install(Authentication) {
-        // Pluggable bearer auth for the score routes. MCG-10 fills the verifier;
-        // an unrecognised/absent token yields null → Ktor responds 401.
+        // Pluggable bearer auth for the score routes. The device-key verifier (MCG-63)
+        // returns a ScorePrincipal (handle + public key); an unrecognised/absent token
+        // yields null → Ktor responds 401.
         bearer("score") {
-            authenticate { credential ->
-                verifier.verify(credential.token)?.let { UserIdPrincipal(it.handle) }
-            }
+            authenticate { credential -> verifier.verify(credential.token) }
         }
     }
 
@@ -102,10 +113,20 @@ fun Application.module(
             }
         }
 
-        // Authenticated score API (MCG-58): submit answers + timing, server re-scores.
+        // Authenticated API (device-key identity, MCG-10).
         authenticate("score") {
+            // Register the device pseudonym (MCG-64). Idempotent; best-effort record.
+            post("/identity") {
+                val principal = call.principal<ScorePrincipal>()!!
+                val publicKey = principal.publicKey
+                    ?: return@post call.respond(HttpStatusCode.BadRequest, "no device key on principal")
+                registrar.register(principal.handle, publicKey)
+                call.respond(HttpStatusCode.NoContent)
+            }
+
+            // Submit answers + timing, server re-scores (MCG-58).
             post("/scores") {
-                val handle = call.principal<UserIdPrincipal>()!!.name
+                val handle = call.principal<ScorePrincipal>()!!.handle
                 val submission = call.receive<ScoreSubmission>()
                 when (val outcome = score.submit(handle, submission, Instant.now())) {
                     is ScoreOutcome.Scored -> call.respond(outcome.result)
@@ -116,7 +137,7 @@ fun Application.module(
 
             // Weekly ranking read (MCG-59): top-N + the caller's own rank.
             get("/leaderboard") {
-                val handle = call.principal<UserIdPrincipal>()!!.name
+                val handle = call.principal<ScorePrincipal>()!!.handle
                 val packId = call.request.queryParameters["pack"]
                 val version = call.request.queryParameters["version"]?.toIntOrNull()
                 if (packId == null || version == null) {

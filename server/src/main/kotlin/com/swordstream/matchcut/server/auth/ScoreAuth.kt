@@ -1,7 +1,11 @@
 package com.swordstream.matchcut.server.auth
 
-/** The authenticated player behind a request — a pseudonymous handle. */
-data class ScorePrincipal(val handle: String)
+/**
+ * The authenticated player behind a request: a pseudonymous [handle] derived from
+ * the device public key. [publicKey] (X.509 bytes) is carried for the registration
+ * endpoint (MCG-64); it's null for non-device verifiers (e.g. test fakes).
+ */
+data class ScorePrincipal(val handle: String, val publicKey: ByteArray? = null)
 
 /**
  * The auth seam for the score routes (MCG-54). A pluggable verifier: **MCG-10
