@@ -26,6 +26,8 @@ kotlin {
         commonMain.dependencies {
             // api: consumers (incl. :server) get the serialization runtime transitively.
             api(libs.kotlinx.serialization.json)
+            // Multiplatform base64url + sha256 for the device-assertion token (MCG-62).
+            implementation(libs.okio)
         }
         commonTest.dependencies {
             implementation(kotlin("test"))
