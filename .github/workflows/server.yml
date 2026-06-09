@@ -10,6 +10,7 @@ on:
     branches: [main]
     paths: &server-paths
       - "server/**"
+      - "protocol/**"
       - "gradle/**"
       - "gradlew*"
       - "*.gradle.kts"

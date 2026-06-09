@@ -96,6 +96,24 @@ class ScoreServiceDbTest {
     }
 
     @Test
+    fun flagged_run_is_withheld_from_board_but_scored() {
+        assumeTrue(DbTestSupport.available)
+        val svc = service()
+
+        // First a clean run → on the board.
+        svc.submit("alice", sub("a", 1000), openNow)
+        assertEquals(1, count("SELECT count(*) FROM leaderboard_entry WHERE handle='alice'"))
+
+        // Then an implausibly fast run (100ms < 500 floor) → flagged: still scored +
+        // stored, but withheld from the board (and the prior entry removed). rank 0.
+        val flagged = svc.submit("alice", sub("a", 100), openNow) as ScoreOutcome.Scored
+        assertEquals(1, flagged.result.score)        // still re-scored
+        assertEquals(0, flagged.result.rank)         // unranked
+        assertEquals(1, count("SELECT count(*) FROM submission WHERE handle='alice' AND flagged"))
+        assertEquals(0, count("SELECT count(*) FROM leaderboard_entry WHERE handle='alice'"))
+    }
+
+    @Test
     fun resubmit_is_idempotent_one_row_latest_wins() {
         assumeTrue(DbTestSupport.available)
         val svc = service()

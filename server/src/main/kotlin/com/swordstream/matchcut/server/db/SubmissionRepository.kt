@@ -22,14 +22,18 @@ class SubmissionRepository(private val dataSource: DataSource) {
         answersJson: String,
         serverScore: Int,
         submittedAt: Instant,
+        flagged: Boolean = false,
+        flagReason: String? = null,
     ) {
         val sql = """
-            INSERT INTO submission (handle, pack_id, pack_version, answers, server_score, submitted_at)
-            VALUES (?, ?, ?, CAST(? AS jsonb), ?, ?)
+            INSERT INTO submission (handle, pack_id, pack_version, answers, server_score, submitted_at, flagged, flag_reason)
+            VALUES (?, ?, ?, CAST(? AS jsonb), ?, ?, ?, ?)
             ON CONFLICT (handle, pack_id, pack_version)
             DO UPDATE SET answers = EXCLUDED.answers,
                           server_score = EXCLUDED.server_score,
-                          submitted_at = EXCLUDED.submitted_at
+                          submitted_at = EXCLUDED.submitted_at,
+                          flagged = EXCLUDED.flagged,
+                          flag_reason = EXCLUDED.flag_reason
         """.trimIndent()
         dataSource.connection.use { c ->
             c.prepareStatement(sql).use { ps ->
@@ -39,6 +43,8 @@ class SubmissionRepository(private val dataSource: DataSource) {
                 ps.setString(4, answersJson)
                 ps.setInt(5, serverScore)
                 ps.setTimestamp(6, Timestamp.from(submittedAt))
+                ps.setBoolean(7, flagged)
+                ps.setString(8, flagReason)
                 ps.executeUpdate()
             }
         }

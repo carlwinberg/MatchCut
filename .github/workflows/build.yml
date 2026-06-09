@@ -10,6 +10,7 @@ on:
     paths: &app-paths
       - "shared/**"
       - "androidApp/**"
+      - "protocol/**"
       - "gradle/**"
       - "gradlew*"
       - "*.gradle.kts"

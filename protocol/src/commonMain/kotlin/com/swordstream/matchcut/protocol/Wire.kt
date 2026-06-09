@@ -39,7 +39,11 @@ data class ScoreResult(
     val score: Int,
     /** Number of questions in the pack (so the client can show score/total). */
     val total: Int,
-    /** The submitter's weekly rank after this submission. */
+    /**
+     * The submitter's weekly rank after this submission, or 0 = unranked when the
+     * run was withheld from the public board by the integrity layer (the player
+     * still keeps their score + reveal).
+     */
     val rank: Int,
 )
 
