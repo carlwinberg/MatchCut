@@ -35,10 +35,11 @@ jobs:
       - name: Build + check server
         run: ./gradlew :server:build --stacktrace
 
-  # MCG-52: prove the schema migration applies cleanly to a FRESH Postgres and is
-  # idempotent. Uses an ephemeral Postgres service container; MigrationsTest only
-  # runs when TEST_DATABASE_URL is set (it's skipped in the plain build above).
-  migrations:
+  # DB-backed integration tests (the `…server.db` package): the schema migration
+  # (MCG-52) and the pack-key provider's window upsert (MCG-57). Use an ephemeral
+  # Postgres service container; these tests only run when TEST_DATABASE_URL is set
+  # (they're skipped in the plain build above).
+  db-tests:
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -61,9 +62,9 @@ jobs:
           distribution: temurin
           java-version: "17"
       - uses: gradle/actions/setup-gradle@v4
-      - name: Migrate + verify on a fresh Postgres
+      - name: Run DB-backed tests on a fresh Postgres
         env:
           TEST_DATABASE_URL: jdbc:postgresql://localhost:5432/matchcut_test
           TEST_DATABASE_USER: matchcut
           TEST_DATABASE_PASSWORD: matchcut
-        run: ./gradlew :server:test --tests 'com.swordstream.matchcut.server.db.MigrationsTest' --stacktrace
+        run: ./gradlew :server:test --tests 'com.swordstream.matchcut.server.db.*' --stacktrace

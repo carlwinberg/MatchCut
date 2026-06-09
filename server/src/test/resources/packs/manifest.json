@@ -1,0 +1,18 @@
+{
+  "manifestVersion": 1,
+  "packs": [
+    {
+      "file": "noir_shadows_2026-w23-1.sqlite",
+      "id": "noir_shadows_2026-w23",
+      "leaderboard": {
+        "closes": "2026-06-12",
+        "opens": "2026-06-05"
+      },
+      "packVersion": 1,
+      "releaseDate": "2026-06-05",
+      "schemaVersion": "1.0.0",
+      "sha256": "90a435aef1980ced8f42062276e19cbef4de58fbc3e84e2196b0054c41297882",
+      "size": 32768
+    }
+  ]
+}

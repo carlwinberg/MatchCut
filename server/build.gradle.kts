@@ -2,6 +2,7 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     alias(libs.plugins.kotlinJvm)
+    alias(libs.plugins.kotlinSerialization)
     application
 }
 
@@ -19,6 +20,8 @@ dependencies {
     implementation(libs.postgresql)
     // MCG-54: connection pool to the managed Postgres (MCG-51).
     implementation(libs.hikaricp)
+    // MCG-57: read the built pack SQLite (the re-scorer's answer key).
+    implementation(libs.sqlite.jdbc)
     // When the first cross-tier wire DTO lands (MCG-11), this depends on a small
     // multiplatform :protocol module shared with the client — see
     // docs/adr/0001-backend-repo-location.md. The MCG-54 score routes are stubs
