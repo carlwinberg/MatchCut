@@ -114,6 +114,45 @@ class ScoreServiceDbTest {
     }
 
     @Test
+    fun rejects_negative_elapsed_ms_and_writes_nothing() {
+        assumeTrue(DbTestSupport.available)
+        val svc = service()
+        // A negative timing would game the "lowest total_elapsed_ms wins" tiebreak.
+        val outcome = svc.submit("mallory", sub("a", -1_000_000), openNow)
+        assertEquals(ScoreOutcome.Invalid::class, outcome::class)
+        assertEquals(0, count("SELECT count(*) FROM submission"))
+        assertEquals(0, count("SELECT count(*) FROM leaderboard_entry"))
+    }
+
+    @Test
+    fun rejects_duplicate_question_ids_so_score_cannot_exceed_total() {
+        assumeTrue(DbTestSupport.available)
+        val svc = service()
+        // Same correct answer twice would otherwise score 2 for a 1-question pack.
+        val dup = ScoreSubmission(
+            packId = "noir_shadows_2026-w23",
+            packVersion = 1,
+            answers = listOf(AnswerSubmission("q1", "a", 1000), AnswerSubmission("q1", "a", 1000)),
+        )
+        val outcome = svc.submit("mallory", dup, openNow)
+        assertEquals(ScoreOutcome.Invalid::class, outcome::class)
+        assertEquals(0, count("SELECT count(*) FROM submission"))
+    }
+
+    @Test
+    fun rejects_unknown_question_id() {
+        assumeTrue(DbTestSupport.available)
+        val svc = service()
+        val outcome = svc.submit(
+            "mallory",
+            ScoreSubmission("noir_shadows_2026-w23", 1, listOf(AnswerSubmission("q99", "a", 1000))),
+            openNow,
+        )
+        assertEquals(ScoreOutcome.Invalid::class, outcome::class)
+        assertEquals(0, count("SELECT count(*) FROM submission"))
+    }
+
+    @Test
     fun resubmit_is_idempotent_one_row_latest_wins() {
         assumeTrue(DbTestSupport.available)
         val svc = service()

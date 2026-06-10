@@ -14,6 +14,12 @@ sealed interface ScoreOutcome {
 
     /** No such pack/version is published. */
     data object UnknownPack : ScoreOutcome
+
+    /**
+     * The submission failed basic input validation (negative timing, duplicate or
+     * unknown question ids) and was rejected before scoring or persisting (MCG-70).
+     */
+    data class Invalid(val reason: String) : ScoreOutcome
 }
 
 /**

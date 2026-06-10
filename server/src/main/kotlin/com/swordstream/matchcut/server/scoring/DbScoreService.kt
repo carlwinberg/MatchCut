@@ -5,6 +5,7 @@ import com.swordstream.matchcut.protocol.ScoreResult
 import com.swordstream.matchcut.protocol.ScoreSubmission
 import com.swordstream.matchcut.server.db.SubmissionRepository
 import com.swordstream.matchcut.server.integrity.AnomalyDetector
+import com.swordstream.matchcut.server.pack.PackKey
 import com.swordstream.matchcut.server.pack.PackKeyProvider
 import com.swordstream.matchcut.server.pack.PackNotFoundException
 import kotlinx.serialization.builtins.ListSerializer
@@ -36,9 +37,16 @@ class DbScoreService(
             return ScoreOutcome.UnknownPack
         }
 
+        // Validate the submission shape before scoring/persisting (MCG-70). The soft
+        // board excuses anti-cheat, but malformed input still corrupts data integrity:
+        // a negative elapsedMs games the "lowest total_elapsed_ms wins" tiebreak, and
+        // duplicate question ids let the score exceed the pack's question count.
+        validate(submission, key)?.let { return ScoreOutcome.Invalid(it) }
+
         if (!key.isOpenAt(now)) return ScoreOutcome.WindowClosed
 
-        // Re-score against the key — unknown question/option ids simply don't match.
+        // Re-score against the key. Validation above guarantees unique, in-pack
+        // question ids, so the count of matches can never exceed key.questionCount.
         val score = key.score(submission.answers.map { it.questionId to it.chosenOptionId })
         val totalElapsedMs = submission.answers.sumOf { it.elapsedMs }
         val answersJson = json.encodeToString(ListSerializer(AnswerSubmission.serializer()), submission.answers)
@@ -82,5 +90,19 @@ class DbScoreService(
                 rank = rank,
             ),
         )
+    }
+
+    /** @return a short reason if the submission is structurally invalid, else null. */
+    private fun validate(submission: ScoreSubmission, key: PackKey): String? {
+        val questionIds = submission.answers.map { it.questionId }
+        return when {
+            submission.answers.any { it.elapsedMs < 0 } ->
+                "elapsedMs must be non-negative"
+            questionIds.toSet().size != questionIds.size ->
+                "duplicate question ids"
+            questionIds.any { it !in key.correctOptionByQuestion } ->
+                "unknown question id for pack"
+            else -> null
+        }
     }
 }

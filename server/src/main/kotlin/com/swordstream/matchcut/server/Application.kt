@@ -185,6 +185,7 @@ fun Application.module(
                         val submission = call.receive<ScoreSubmission>()
                         when (val outcome = score.submit(handle, submission, Instant.now())) {
                             is ScoreOutcome.Scored -> call.respond(outcome.result)
+                            is ScoreOutcome.Invalid -> call.respond(HttpStatusCode.BadRequest, outcome.reason)
                             ScoreOutcome.WindowClosed -> call.respond(HttpStatusCode.Conflict, "leaderboard window is closed")
                             ScoreOutcome.UnknownPack -> call.respond(HttpStatusCode.NotFound, "unknown pack")
                         }
