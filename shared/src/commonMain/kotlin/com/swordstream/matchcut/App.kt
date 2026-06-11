@@ -8,10 +8,12 @@ import com.swordstream.matchcut.pack.PackOption
 import com.swordstream.matchcut.pack.PackQuestion
 
 /**
- * Base URL of the deployed score backend (MCG-68) — the live Scaleway Serverless
- * Container. The client's submit / leaderboard / register calls target this.
+ * Base URL of the deployed score backend — the stable custom domain (MCG-69) fronting
+ * the live Scaleway Serverless Container, so the shipped client is not pinned to the
+ * auto-assigned function URL (whose namespace prefix changes if the container is
+ * recreated). The client's submit / leaderboard / register calls target this.
  */
-const val SCORE_API_BASE_URL = "https://matchcutc9568828-matchcut-server.functions.fnc.fr-par.scw.cloud/"
+const val SCORE_API_BASE_URL = "https://api.matchcutgame.app/"
 
 /**
  * Base URL of the static pack-delivery bucket (MCG-31/85) — the manifest lives at

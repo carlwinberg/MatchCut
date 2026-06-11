@@ -20,6 +20,13 @@ resource "scaleway_container_namespace" "main" {
   project_id = var.project_id
 }
 
+# DEPLOY FOOTGUN: secret_environment_variables is write-only, so Terraform can't read
+# it back and this resource ALWAYS shows a diff — meaning *any* apply that includes it
+# (even a `-target` on a dependent like the domain below) re-applies the container with
+# whatever vars are set. ALWAYS pass BOTH `TF_VAR_server_image_tag=<sha>` and
+# `TF_VAR_db_secret_key=<matchcut-runtime key>` on every apply, or it resets to the
+# defaults (image `:latest`, empty password) and the container goes unhealthy. See
+# docs/deployment.md.
 resource "scaleway_container" "server" {
   name         = "matchcut-server"
   namespace_id = scaleway_container_namespace.main.id
@@ -66,8 +73,22 @@ resource "scaleway_container" "server" {
   }
 }
 
+# Stable custom domain for the score API (MCG-69 Phase B) so the shipped client is
+# not pinned to the auto-assigned function URL (whose namespace prefix changes if the
+# container is recreated). Requires a DNS CNAME api.matchcutgame.app -> the container's
+# domain_name; Scaleway auto-provisions a Let's Encrypt cert once the CNAME resolves.
+resource "scaleway_container_domain" "api" {
+  container_id = scaleway_container.server.id
+  hostname     = "api.matchcutgame.app"
+}
+
+output "api_custom_url" {
+  description = "Stable custom base URL of the score service (MCG-69)."
+  value       = "https://${scaleway_container_domain.api.hostname}"
+}
+
 output "service_url" {
-  description = "Public HTTPS base URL of the score service."
+  description = "Public HTTPS base URL of the score service (auto-assigned function URL)."
   value       = "https://${scaleway_container.server.domain_name}"
 }
 
