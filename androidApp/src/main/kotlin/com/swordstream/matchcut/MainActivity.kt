@@ -25,6 +25,7 @@ import com.swordstream.matchcut.ui.homeInfoFor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.Calendar
+import java.util.TimeZone
 import java.util.UUID
 
 /**
@@ -85,7 +86,9 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun todayIso(): String {
-        val c = Calendar.getInstance()
+        // Cadence/leaderboard windows are whole-day UTC and the server enforces them in
+        // UTC, so "today" must be the UTC date — not the device-local one (MCG-71).
+        val c = Calendar.getInstance(TimeZone.getTimeZone("UTC"))
         return "%04d-%02d-%02d".format(c.get(Calendar.YEAR), c.get(Calendar.MONTH) + 1, c.get(Calendar.DAY_OF_MONTH))
     }
 }

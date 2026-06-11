@@ -11,8 +11,10 @@ import com.swordstream.matchcut.ui.PlayController
 import com.swordstream.matchcut.ui.homeInfoFor
 import platform.Foundation.NSDate
 import platform.Foundation.NSDateFormatter
+import platform.Foundation.NSTimeZone
 import platform.Foundation.NSUUID
 import platform.Foundation.timeIntervalSince1970
+import platform.Foundation.timeZoneForSecondsFromGMT
 import platform.UIKit.UIViewController
 
 /**
@@ -39,6 +41,11 @@ fun MainViewController(): UIViewController {
 }
 
 private fun todayIso(): String {
-    val formatter = NSDateFormatter().apply { dateFormat = "yyyy-MM-dd" }
+    // Cadence/leaderboard windows are whole-day UTC and the server enforces them in
+    // UTC, so "today" must be the UTC date — not the device-local one (MCG-71).
+    val formatter = NSDateFormatter().apply {
+        dateFormat = "yyyy-MM-dd"
+        timeZone = NSTimeZone.timeZoneForSecondsFromGMT(0)
+    }
     return formatter.stringFromDate(NSDate())
 }
