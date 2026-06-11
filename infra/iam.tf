@@ -9,14 +9,16 @@
 # permission is Serverless SQL access on the MatchCut project — shrinking the blast
 # radius of a front-end compromise to the database alone.
 #
-# Permission set — ServerlessSQLDatabaseReadWrite: read/write data AND "edit table
-# structure" (DDL). DDL is required because the container self-migrates on boot
-# (MIGRATE_ON_START → Flyway), since the Serverless SQL endpoint is only reachable
-# from inside Scaleway and a deploy host can't run the migration. We deliberately do
-# NOT grant ServerlessSQLDatabaseFullAccess (which can create/drop whole databases)
-# — DDL on the existing database is the ceiling the runtime needs. This is one notch
-# above the SpectraQC runtime DB account (which uses the DML-only
-# ServerlessSQLDatabaseDataReadWrite because it migrates as a separate admin step).
+# Permission set — ServerlessSQLDatabaseReadWrite. In Scaleway Serverless SQL, IAM
+# permission sets map to a small set of SHARED Postgres roles (role_readonly,
+# role_readwrite, role_admin, …), NOT a per-application role; this app authenticates
+# as `role_readwrite`: full DML on the schema's objects, but NO CREATE on schema
+# `public` (owned by pg_database_owner — not even the FullAccess `role_admin` can
+# grant CREATE there). So the runtime CANNOT run Flyway. Migrations run as a SEPARATE
+# admin step using the matchcut-terraform identity (role_admin, the table owner) — the
+# container has MIGRATE_ON_START=false (service.tf). Same model as the SpectraQC
+# runtime DB account. We deliberately do NOT grant FullAccess (role_admin) — that
+# admin/provisioning blast radius is exactly what this ticket removes.
 #
 # IAM caveat (matches infra/terraform/iam.tf in SpectraQC): the `matchcut-terraform`
 # CI/deploy identity does NOT hold IAM-management permissions, so it cannot create
@@ -34,7 +36,7 @@ resource "scaleway_iam_application" "runtime" {
 
 resource "scaleway_iam_policy" "runtime_sql" {
   name           = "matchcut-runtime-sql"
-  description    = "Serverless SQL read/write + DDL on the MatchCut project — the score container's boot migration + DML (MCG-76)"
+  description    = "Serverless SQL read/write (role_readwrite, DML) on the MatchCut project — the score container's runtime DB access (MCG-76). Migrations run separately as matchcut-terraform."
   application_id = scaleway_iam_application.runtime.id
 
   rule {

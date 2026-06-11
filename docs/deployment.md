@@ -105,11 +105,13 @@ the functional gate regardless.)
    2. **Build + push** the service image to the Scaleway registry, tagged with the
       commit SHA (immutable).
    3. **Migrate** — runs `:server:migrate` (Flyway, MCG-52) against the Serverless SQL
-      DB, authenticated as the `matchcut-runtime` application (username =
-      `runtime_application_id`, password = `TF_VAR_db_secret_key`). Its
-      `ServerlessSQLDatabaseReadWrite` grant includes table-structure (DDL) edits, so
-      Flyway can apply migrations. (In practice the container also self-migrates on boot
-      via `MIGRATE_ON_START` — see the live-deploy note below.)
+      DB **as the `matchcut-terraform` identity** (role_admin, the schema/table owner),
+      from the deploy host. This is a SEPARATE admin step: the runtime container does
+      NOT self-migrate (`MIGRATE_ON_START=false`). The container authenticates as the
+      least-privilege `matchcut-runtime` app, which maps to the shared `role_readwrite`
+      Postgres role — full DML but no `CREATE` on schema `public`, so it cannot run
+      Flyway (MCG-76). The Serverless SQL endpoint is reachable over its public TLS
+      endpoint, so this migrate runs fine from CI / the deploy machine.
    4. **Phase-2 apply** — rolls the serverless container onto the pushed image tag.
    5. **Smoke test** — `GET /health` and `GET /ready` over the public HTTPS
       endpoint (with retries for the JVM cold start). A green run means both pass.
@@ -121,8 +123,13 @@ Deployed locally from the dev machine (CI unavailable). Live:
 - Service: `https://matchcutc9568828-matchcut-server.functions.fnc.fr-par.scw.cloud`
   — `/health` + `/ready` 200; a real device-key submit → re-score → leaderboard read
   verified end-to-end.
-- The container **self-migrates on boot** (`MIGRATE_ON_START`) because the Serverless
-  SQL endpoint is only reachable from inside Scaleway, not from a deploy host.
+- Original MCG-68 deploy had the container self-migrate (`MIGRATE_ON_START=true`) as
+  `matchcut-terraform`. **Superseded by MCG-76 (2026-06-11):** the container now runs
+  as the least-privilege `matchcut-runtime` (`role_readwrite`, DML-only) with
+  `MIGRATE_ON_START=false`; migrations run as a separate `matchcut-terraform` admin
+  step. The "endpoint only reachable from inside Scaleway" claim was about the retired
+  managed Postgres (MCG-51) — the Serverless SQL endpoint (`*.pg.sdb.fr-par.scw.cloud`)
+  has a public IAM-auth TLS endpoint reachable from the deploy host.
 
 **Teardown** (stops all charges): from `infra/` on this machine, with the
 matchcut-terraform creds + `TF_VAR_db_secret_key` set,

@@ -41,26 +41,27 @@ resource "scaleway_container" "server" {
   http_option = "redirected" # force HTTPS (redirect http -> https).
   deploy      = true
 
-  # The Serverless SQL endpoint is only reachable from inside Scaleway, so the
-  # container self-migrates on boot (idempotent) rather than from the deploy host.
+  # The container does NOT self-migrate (MCG-76). It connects as the least-privilege
+  # matchcut-runtime identity, which maps to the shared Scaleway `role_readwrite`
+  # Postgres role — full DML, but NO CREATE on schema `public` (owned by
+  # pg_database_owner; not even the FullAccess `role_admin` can grant it). So Flyway
+  # cannot run as the runtime. Migrations run as a SEPARATE admin step using the
+  # matchcut-terraform identity (role_admin, the table owner) — see docs/deployment.md.
+  # The Serverless SQL endpoint IS reachable from the deploy host (the old
+  # "intra-Scaleway only" assumption was about the retired managed PG, MCG-51), so
+  # the admin migrate runs from CI/the deploy machine, not on container boot.
   environment_variables = {
-    MIGRATE_ON_START = "true"
+    MIGRATE_ON_START = "false"
   }
 
-  # The Serverless SQL connection (MCG-67), injected as runtime secrets — never
+  # The Serverless SQL connection (MCG-67/76), injected as runtime secrets — never
   # baked into the image. The service reads DATABASE_URL/USER/PASSWORD (MCG-54).
-  #
-  # MCG-76 INTENT: connect as the least-privilege `matchcut-runtime` application
-  # (scaleway_iam_application.runtime.id). DEFERRED — the existing schema is owned
-  # by the `matchcut-terraform` Postgres role, and `matchcut-runtime` (despite the
-  # ServerlessSQLDatabaseReadWrite IAM grant) has no Postgres-level access to those
-  # objects, so the boot Flyway migration fails. Switching requires a one-time in-DB
-  # GRANT/ownership step run from inside Scaleway (the SQL endpoint isn't reachable
-  # from a deploy host). Until that lands, connect as `matchcut-terraform` (the
-  # schema owner). Password is a NON-leaked matchcut-terraform key (TF_VAR_db_secret_key).
+  # USER is the dedicated least-privilege matchcut-runtime application (role_readwrite,
+  # DML only) — NOT the admin matchcut-terraform identity. PASSWORD is a matchcut-runtime
+  # API key minted out-of-band (TF_VAR_db_secret_key).
   secret_environment_variables = {
     DATABASE_URL      = local.jdbc_url
-    DATABASE_USER     = var.db_app_user
+    DATABASE_USER     = scaleway_iam_application.runtime.id
     DATABASE_PASSWORD = var.db_secret_key
   }
 }

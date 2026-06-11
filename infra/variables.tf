@@ -28,18 +28,12 @@ variable "db_max_cpu" {
   default     = 4
 }
 
-# Serverless SQL connection username = the IAM application id the container
-# authenticates as. MCG-76 intends matchcut-runtime; deferred (see service.tf), so
-# this defaults to the matchcut-terraform application id — the schema owner — until
-# the in-DB grant that lets matchcut-runtime read the existing schema is run.
-variable "db_app_user" {
-  description = "IAM application id used as the Serverless SQL connection username. Defaults to matchcut-terraform (schema owner); set to the matchcut-runtime id once MCG-76's in-DB grant lands."
-  type        = string
-  default     = "02b3a7da-50b2-4887-bdcf-dafb289aab85"
-}
+# The Serverless SQL connection username is the matchcut-runtime application id
+# (scaleway_iam_application.runtime.id), referenced directly in service.tf (MCG-76).
+# Only the matching secret key is supplied at deploy.
 
 variable "db_secret_key" {
-  description = "Serverless SQL connection password = an API secret key of the db_app_user application. Supplied at deploy as TF_VAR_db_secret_key; never committed. (MCG-76 intent: a matchcut-runtime key; while deferred, a NON-leaked matchcut-terraform key.)"
+  description = "API secret key of the matchcut-runtime application (iam.tf) — the Serverless SQL connection password (MCG-76). Minted out-of-band (Scaleway shows the secret once) and supplied at deploy as TF_VAR_db_secret_key; never committed. Migrations use the matchcut-terraform identity separately (see docs/deployment.md), not this key."
   type        = string
   default     = ""
   sensitive   = true
