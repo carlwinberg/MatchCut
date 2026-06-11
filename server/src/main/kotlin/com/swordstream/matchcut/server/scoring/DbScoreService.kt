@@ -52,34 +52,22 @@ class DbScoreService(
         val answersJson = json.encodeToString(ListSerializer(AnswerSubmission.serializer()), submission.answers)
         val flag = anomalies.inspect(submission, key)
 
-        // The submission is ALWAYS stored (the player keeps their score + reveal).
-        submissions.upsertSubmission(
+        // Persist the audit row (the player always keeps their score + reveal), update
+        // the board projection — clean runs join, flagged runs are withheld and any
+        // prior clean entry removed — and read the rank, ALL in one transaction so a
+        // crash can't leave the audit row and the board diverged, and the returned rank
+        // is consistent with this write (MCG-73).
+        val rank = submissions.recordScoredSubmission(
             handle = handle,
             packId = submission.packId,
             packVersion = submission.packVersion,
             answersJson = answersJson,
             serverScore = score,
+            totalElapsedMs = totalElapsedMs,
             submittedAt = now,
-            flagged = flag != null,
             flagReason = flag,
+            rankWhenWithheld = RANK_UNRANKED,
         )
-
-        // Flagged runs are withheld from the public ranking (and any prior clean
-        // entry for this handle is removed); clean runs join the board.
-        val rank = if (flag == null) {
-            submissions.upsertLeaderboardEntry(
-                packId = submission.packId,
-                packVersion = submission.packVersion,
-                handle = handle,
-                score = score,
-                totalElapsedMs = totalElapsedMs,
-                updatedAt = now,
-            )
-            submissions.rankOf(submission.packId, submission.packVersion, score, totalElapsedMs)
-        } else {
-            submissions.deleteLeaderboardEntry(submission.packId, submission.packVersion, handle)
-            RANK_UNRANKED
-        }
 
         return ScoreOutcome.Scored(
             ScoreResult(
