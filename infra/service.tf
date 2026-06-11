@@ -49,12 +49,18 @@ resource "scaleway_container" "server" {
 
   # The Serverless SQL connection (MCG-67), injected as runtime secrets — never
   # baked into the image. The service reads DATABASE_URL/USER/PASSWORD (MCG-54).
-  # The username is the dedicated, least-privilege `matchcut-runtime` application
-  # (MCG-76) — NOT the admin matchcut-terraform identity. The password is an API
-  # key minted for that application out-of-band (TF_VAR_db_secret_key).
+  #
+  # MCG-76 INTENT: connect as the least-privilege `matchcut-runtime` application
+  # (scaleway_iam_application.runtime.id). DEFERRED — the existing schema is owned
+  # by the `matchcut-terraform` Postgres role, and `matchcut-runtime` (despite the
+  # ServerlessSQLDatabaseReadWrite IAM grant) has no Postgres-level access to those
+  # objects, so the boot Flyway migration fails. Switching requires a one-time in-DB
+  # GRANT/ownership step run from inside Scaleway (the SQL endpoint isn't reachable
+  # from a deploy host). Until that lands, connect as `matchcut-terraform` (the
+  # schema owner). Password is a NON-leaked matchcut-terraform key (TF_VAR_db_secret_key).
   secret_environment_variables = {
     DATABASE_URL      = local.jdbc_url
-    DATABASE_USER     = scaleway_iam_application.runtime.id
+    DATABASE_USER     = var.db_app_user
     DATABASE_PASSWORD = var.db_secret_key
   }
 }
