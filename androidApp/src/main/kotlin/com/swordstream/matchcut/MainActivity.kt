@@ -3,10 +3,15 @@ package com.swordstream.matchcut
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import com.swordstream.matchcut.cadence.CadencePolicy
 import com.swordstream.matchcut.cadence.PlayGate
 import com.swordstream.matchcut.data.DriverFactory
-import com.swordstream.matchcut.data.androidPackRepository
+import com.swordstream.matchcut.data.androidContentProvider
 import com.swordstream.matchcut.data.createDatabase
 import com.swordstream.matchcut.data.ScoreSync
 import com.swordstream.matchcut.data.scoreApiClient
@@ -17,13 +22,20 @@ import com.swordstream.matchcut.ui.ApiLeaderboardSource
 import com.swordstream.matchcut.ui.MatchCutApp
 import com.swordstream.matchcut.ui.PlayController
 import com.swordstream.matchcut.ui.homeInfoFor
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.util.Calendar
 import java.util.UUID
 
 /**
  * Android entrypoint (MCG-20/42/46/47): wires the play store + engine, computes
- * the weekly home (cadence + gate), and hosts the shared Compose app. Plays the
- * downloaded pack if synced (MCG-46), else the in-code sample.
+ * the weekly home (cadence + gate), and hosts the shared Compose app.
+ *
+ * Content is resolved via [androidContentProvider] (MCG-84): on launch we render the
+ * locally-available content immediately (cached manifest + already-synced packs, or
+ * the bundled sample), then run a best-effort pack sync in the background and swap in
+ * the result. So the app is always playable offline and picks up newly-published
+ * weekly packs when online.
  */
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -36,23 +48,31 @@ class MainActivity : ComponentActivity() {
             newSessionId = { UUID.randomUUID().toString() },
         )
 
-        val repo = androidPackRepository(applicationContext)
-        val pack = repo.load("noir_shadows_2026-w23", 1) ?: samplePack()
-
-        val entries = listOf(sampleManifestEntry())
+        val content = androidContentProvider(applicationContext)
         val today = todayIso()
-        val current = CadencePolicy.currentPack(entries, today)
-        val playState = PlayGate(db).stateFor(current)
-        val home = homeInfoFor(pack, entries, today, playState)
 
         // Anonymous device key (MCG-10): created on first launch; its public key is the
         // pseudonymous handle and signs each score submission. Wired to the live score
         // backend (MCG-68): submit + re-scored leaderboard read + register.
         val identity = DeviceIdentity(platformDeviceKeyStore(), now = { System.currentTimeMillis() })
         val scoreApi = scoreApiClient(SCORE_API_BASE_URL, identity.asTokenProvider())
-        val board = ApiLeaderboardSource(scoreApi, pack.id, pack.packVersion)
 
         setContent {
+            // Start from local state (no network) so the UI renders instantly, then
+            // sync in the background and swap in whatever it produced (MCG-84).
+            var resolved by remember { mutableStateOf(content.local(today)) }
+            LaunchedEffect(Unit) {
+                resolved = withContext(Dispatchers.IO) { content.refresh(today) }
+            }
+
+            val pack = resolved.pack
+            val current = CadencePolicy.currentPack(resolved.entries, today)
+            val playState = PlayGate(db).stateFor(current)
+            val home = homeInfoFor(pack, resolved.entries, today, playState)
+            val board = remember(pack.id, pack.packVersion) {
+                ApiLeaderboardSource(scoreApi, pack.id, pack.packVersion)
+            }
+
             MatchCutApp(
                 home = home,
                 startSession = { PlayController(engine, pack) },

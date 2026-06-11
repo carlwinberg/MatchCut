@@ -14,6 +14,12 @@ interface PackStore {
 
     /** Absolute path of a stored pack file (id + version), or null if not present. */
     fun pathFor(id: String, version: Int): Path?
+
+    /** Cache the last-fetched manifest so cadence works offline (MCG-84). */
+    fun saveManifest(manifest: PackManifest)
+
+    /** The last cached manifest, or null if none has been fetched yet (MCG-84). */
+    fun cachedManifest(): PackManifest?
 }
 
 @Serializable
@@ -29,6 +35,7 @@ class FileSystemPackStore(
     private val dir: Path,
 ) : PackStore {
     private val registryPath: Path get() = dir / "synced.json"
+    private val manifestPath: Path get() = dir / "manifest.json"
 
     override fun synced(): List<SyncedPack> {
         if (!fs.exists(registryPath)) return emptyList()
@@ -49,5 +56,18 @@ class FileSystemPackStore(
     override fun pathFor(id: String, version: Int): Path? {
         val pack = synced().firstOrNull { it.id == id && it.packVersion == version } ?: return null
         return dir / pack.file
+    }
+
+    override fun saveManifest(manifest: PackManifest) {
+        fs.createDirectories(dir)
+        fs.write(manifestPath) {
+            writeUtf8(AppJson.encodeToString(PackManifest.serializer(), manifest))
+        }
+    }
+
+    override fun cachedManifest(): PackManifest? {
+        if (!fs.exists(manifestPath)) return null
+        val json = fs.read(manifestPath) { readUtf8() }
+        return AppJson.decodeFromString(PackManifest.serializer(), json)
     }
 }

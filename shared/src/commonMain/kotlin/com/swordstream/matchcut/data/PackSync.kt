@@ -36,6 +36,9 @@ class PackSync(
         } catch (e: Throwable) {
             return SyncResult(ok = false, downloaded = emptyList(), reason = "manifest unavailable")
         }
+        // Cache the manifest so cadence (current pack + leaderboard window) resolves
+        // offline on later launches, not just the bundled sample (MCG-84).
+        store.saveManifest(manifest)
 
         val downloaded = mutableListOf<String>()
         val failed = mutableListOf<String>()

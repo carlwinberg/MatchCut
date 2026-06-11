@@ -13,6 +13,13 @@ import com.swordstream.matchcut.pack.PackQuestion
  */
 const val SCORE_API_BASE_URL = "https://matchcutc9568828-matchcut-server.functions.fnc.fr-par.scw.cloud/"
 
+/**
+ * Base URL of the static pack-delivery bucket (MCG-31/85) — the manifest lives at
+ * `${PACKS_BASE_URL}manifest.json` and pack files alongside it. Read-only, public,
+ * separate from the authenticated score API.
+ */
+const val PACKS_BASE_URL = "https://matchcut-packs.s3.fr-par.scw.cloud/"
+
 /** Demo manifest entry for this week's pack (cadence dates) until the real fetch is wired. */
 fun sampleManifestEntry(): PackManifestEntry = PackManifestEntry(
     id = "noir_shadows_2026-w23",
