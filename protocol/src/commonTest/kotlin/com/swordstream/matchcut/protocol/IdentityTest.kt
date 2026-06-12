@@ -40,6 +40,25 @@ class IdentityTest {
     }
 
     @Test
+    fun token_has_no_base64_padding_so_it_is_a_valid_bearer_credential() {
+        // The token rides in `Authorization: Bearer <token>`; RFC 6750's b64token grammar
+        // permits `=` only as trailing padding, so a `=` mid-token (the payload segment's
+        // padding, before the `.`) makes Ktor's bearer parser reject the whole header — a
+        // 401 before the verifier ever runs (MCG-86). Both segments must therefore be
+        // unpadded base64url. (A 91-byte key + 71-byte DER signature both pad in standard
+        // base64, so this would fail without the strip.)
+        val payload = DeviceAssertionPayload(
+            pk = okio.ByteString.of(*ByteArray(91) { it.toByte() }).base64Url().trimEnd('='),
+            iat = 1_781_262_043_712,
+            jti = "nZW5Kaq4vIHleJo593YTRA==",
+            aud = DeviceAssertion.AUDIENCE,
+        )
+        val token = DeviceAssertion.token(DeviceAssertion.encodePayload(payload), ByteArray(71) { it.toByte() })
+        assertTrue('=' !in token, "token must contain no '=' padding (breaks Ktor bearer auth)")
+        assertEquals(payload, DeviceAssertion.parse(token)!!.payload) // still round-trips
+    }
+
+    @Test
     fun malformed_tokens_parse_to_null() {
         assertNull(DeviceAssertion.parse("no-dot"))
         assertNull(DeviceAssertion.parse("only.")) // empty signature

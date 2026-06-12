@@ -45,14 +45,20 @@ object DeviceAssertion {
     /** The only audience the score service accepts in a device assertion (MCG-77). */
     const val AUDIENCE = "matchcut-score"
 
+    // Padding is stripped from both segments (MCG-86): the token is sent as an HTTP
+    // `Authorization: Bearer` credential, and the RFC 6750 bearer `b64token` grammar
+    // only permits `=` as trailing padding — a `=` mid-token (the payload segment's
+    // padding, before the `.`) makes Ktor's bearer parser reject the whole header
+    // (401) before the verifier ever runs. okio's base64Url() pads, so strip it; the
+    // decoder (parse) accepts unpadded base64url fine.
     fun encodePayload(payload: DeviceAssertionPayload): String =
-        json.encodeToString(DeviceAssertionPayload.serializer(), payload).encodeUtf8().base64Url()
+        json.encodeToString(DeviceAssertionPayload.serializer(), payload).encodeUtf8().base64Url().trimEnd('=')
 
     /** The exact bytes the device signs / the server verifies. */
     fun signingInput(encodedPayload: String): ByteArray = encodedPayload.encodeToByteArray()
 
     fun token(encodedPayload: String, signature: ByteArray): String =
-        "$encodedPayload.${signature.toByteString().base64Url()}"
+        "$encodedPayload.${signature.toByteString().base64Url().trimEnd('=')}"
 
     /** Parse a token into its payload + raw signature, or null if malformed. */
     fun parse(token: String): Parsed? {
