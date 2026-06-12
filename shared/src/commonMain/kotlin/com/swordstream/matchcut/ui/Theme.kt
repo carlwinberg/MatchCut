@@ -9,10 +9,13 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.sp
 
 // Calm, low-contrast palette — quiet ink on paper, muted accents (MCG-40).
-private val Ink = Color(0xFF221F33)
-private val Paper = Color(0xFFF7F4FB)
-private val Accent = Color(0xFF5B5474)
-private val SurfaceVariant = Color(0xFFEDE8F4)
+// Cool slate-blue family (MCG-87): the muted-purple original read as mauve, so the
+// hue is retuned to a quiet slate blue; the low-contrast, ink-on-paper character
+// and the green correctness signal are unchanged.
+private val Ink = Color(0xFF1F2A37)
+private val Paper = Color(0xFFF5F7FA)
+private val Accent = Color(0xFF4A6585)
+private val SurfaceVariant = Color(0xFFE6ECF2)
 private val Correct = Color(0xFF3C6E47) // calm green, not a buzzer red
 
 private val MatchCutColors = lightColorScheme(
