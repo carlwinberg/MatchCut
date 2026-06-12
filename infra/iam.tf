@@ -9,7 +9,8 @@
 # permission is Serverless SQL access on the MatchCut project — shrinking the blast
 # radius of a front-end compromise to the database alone.
 #
-# Permission set — ServerlessSQLDatabaseReadWrite. In Scaleway Serverless SQL, IAM
+# Permission set — ServerlessSQLDatabaseDataReadWrite (DML only; the runtime does no
+# DDL — migrations run as matchcut-terraform, below). In Scaleway Serverless SQL, IAM
 # permission sets map to a small set of SHARED Postgres roles (role_readonly,
 # role_readwrite, role_admin, …), NOT a per-application role; this app authenticates
 # as `role_readwrite`: full DML on the schema's objects, but NO CREATE on schema
@@ -41,6 +42,6 @@ resource "scaleway_iam_policy" "runtime_sql" {
 
   rule {
     project_ids          = [var.project_id]
-    permission_set_names = ["ServerlessSQLDatabaseReadWrite"]
+    permission_set_names = ["ServerlessSQLDatabaseDataReadWrite"]
   }
 }
