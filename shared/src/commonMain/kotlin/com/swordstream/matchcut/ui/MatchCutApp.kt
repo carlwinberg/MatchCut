@@ -1,11 +1,15 @@
 package com.swordstream.matchcut.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -70,32 +74,40 @@ fun MatchCutApp(
             value = if (screen == Screen.Board) board.standings(handle, scoreToShow) else emptyList()
         }
 
-        when {
-            screen == Screen.Play && c != null && c.result == null -> PlayScreen(
-                question = c.question,
-                questionNumber = c.questionNumber,
-                totalQuestions = c.total,
-                streak = c.streak,
-                reveal = c.reveal,
-                onAnswer = c::answer,
-                onNext = c::next,
-            )
+        // Paint the paper full-bleed (behind the status + navigation bars), then inset
+        // the actual content to the safe-drawing area. targetSdk 35 is edge-to-edge by
+        // default, so without this the bottom controls (Play's "Next", the leaderboard
+        // "Back") render under the navigation bar and can't be tapped (MCG-89).
+        Surface(modifier = Modifier.fillMaxSize()) {
+            Box(modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+                when {
+                    screen == Screen.Play && c != null && c.result == null -> PlayScreen(
+                        question = c.question,
+                        questionNumber = c.questionNumber,
+                        totalQuestions = c.total,
+                        streak = c.streak,
+                        reveal = c.reveal,
+                        onAnswer = c::answer,
+                        onNext = c::next,
+                    )
 
-            screen == Screen.Play && c?.result != null -> ResultScreen(c.result!!, onSeeRank = { screen = Screen.Board })
+                    screen == Screen.Play && c?.result != null -> ResultScreen(c.result!!, onSeeRank = { screen = Screen.Board })
 
-            screen == Screen.Board -> LeaderboardScreen(
-                weekTitle = home.title ?: "This week",
-                handle = handle,
-                provisional = provisional, // clears once the server confirms the score
-                rows = rows,
-                onBack = { screen = Screen.Home },
-            )
+                    screen == Screen.Board -> LeaderboardScreen(
+                        weekTitle = home.title ?: "This week",
+                        handle = handle,
+                        provisional = provisional, // clears once the server confirms the score
+                        rows = rows,
+                        onBack = { screen = Screen.Home },
+                    )
 
-            else -> HomeScreen(
-                info = home,
-                onPlay = { controller = startSession(); screen = Screen.Play },
-                onLeaderboard = { screen = Screen.Board },
-            )
+                    else -> HomeScreen(
+                        info = home,
+                        onPlay = { controller = startSession(); screen = Screen.Play },
+                        onLeaderboard = { screen = Screen.Board },
+                    )
+                }
+            }
         }
     }
 }

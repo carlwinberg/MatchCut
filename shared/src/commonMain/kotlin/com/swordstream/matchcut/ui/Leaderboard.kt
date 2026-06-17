@@ -90,7 +90,7 @@ fun LeaderboardScreen(
         Column(
             modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp),
         ) {
-            Spacer(Modifier.height(56.dp))
+            Spacer(Modifier.height(16.dp))
             Text("This week", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(weekTitle, style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurface)
             Spacer(Modifier.height(20.dp))

@@ -56,7 +56,7 @@ fun PlayScreen(
                 .padding(horizontal = 24.dp),
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 56.dp, bottom = 20.dp),
+                modifier = Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 20.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Text(
