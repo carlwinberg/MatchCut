@@ -70,6 +70,30 @@ class LeaderboardRepositoryDbTest {
     }
 
     @Test
+    fun surfaces_the_chosen_display_name_and_falls_back_to_handle(): Unit {
+        assumeTrue(DbTestSupport.available)
+        val repo = seed(
+            Triple("alice", 3, 4000),
+            Triple("bob", 2, 4000), // no name set → display_name stays null
+        )
+        val identities = IdentityRepository(ds!!)
+        identities.setDisplayName("pk-alice", "alice", "Noir Hound")
+
+        // the getter round-trips, and unknown keys are null
+        assertEquals("Noir Hound", identities.displayName("pk-alice"))
+        assertNull(identities.displayName("pk-unknown"))
+
+        // top() joins the name in; the nameless entry stays null (client falls back to handle)
+        val top = repo.top(pid, 1, limit = 20)
+        assertEquals("Noir Hound", top.first { it.handle == "alice" }.displayName)
+        assertNull(top.first { it.handle == "bob" }.displayName)
+
+        // standing() surfaces it too
+        assertEquals("Noir Hound", repo.standing(pid, 1, "alice")!!.displayName)
+        assertNull(repo.standing(pid, 1, "bob")!!.displayName)
+    }
+
+    @Test
     fun empty_pack_is_empty() {
         assumeTrue(DbTestSupport.available)
         val repo = seed()

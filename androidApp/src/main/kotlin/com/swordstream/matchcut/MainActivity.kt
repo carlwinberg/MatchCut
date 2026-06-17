@@ -13,6 +13,7 @@ import com.swordstream.matchcut.cadence.PlayGate
 import com.swordstream.matchcut.data.DriverFactory
 import com.swordstream.matchcut.data.androidContentProvider
 import com.swordstream.matchcut.data.createDatabase
+import com.swordstream.matchcut.data.ApiNameGateway
 import com.swordstream.matchcut.data.ScoreSync
 import com.swordstream.matchcut.data.scoreApiClient
 import com.swordstream.matchcut.engine.QuizEngine
@@ -80,6 +81,7 @@ class MainActivity : ComponentActivity() {
                 handle = identity.handle,
                 board = board,
                 scoreSync = ScoreSync(scoreApi),
+                nameGateway = ApiNameGateway(scoreApi),
                 onStart = { scoreApi.register() }, // best-effort device registration
             )
         }

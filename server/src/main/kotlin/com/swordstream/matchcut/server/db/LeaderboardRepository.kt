@@ -9,13 +9,15 @@ import javax.sql.DataSource
  */
 class LeaderboardRepository(private val dataSource: DataSource) {
 
-    /** Top [limit] standings for the week, ranked 1..N. */
+    /** Top [limit] standings for the week, ranked 1..N. The display name (MCG-91) is
+     *  joined from the identity registry; null when the player hasn't set one. */
     fun top(packId: String, packVersion: Int, limit: Int): List<LeaderboardEntry> {
         val sql = """
-            SELECT handle, score
-            FROM leaderboard_entry
-            WHERE pack_id = ? AND pack_version = ?
-            ORDER BY score DESC, total_elapsed_ms ASC
+            SELECT le.handle, le.score, i.display_name
+            FROM leaderboard_entry le
+            LEFT JOIN identity i ON i.handle = le.handle
+            WHERE le.pack_id = ? AND le.pack_version = ?
+            ORDER BY le.score DESC, le.total_elapsed_ms ASC
             LIMIT ?
         """.trimIndent()
         dataSource.connection.use { c ->
@@ -28,7 +30,12 @@ class LeaderboardRepository(private val dataSource: DataSource) {
                     var rank = 0
                     while (rs.next()) {
                         rank++
-                        out += LeaderboardEntry(rank = rank, handle = rs.getString("handle"), score = rs.getInt("score"))
+                        out += LeaderboardEntry(
+                            rank = rank,
+                            handle = rs.getString("handle"),
+                            score = rs.getInt("score"),
+                            displayName = rs.getString("display_name"),
+                        )
                     }
                     return out
                 }
@@ -43,15 +50,20 @@ class LeaderboardRepository(private val dataSource: DataSource) {
     fun standing(packId: String, packVersion: Int, handle: String): LeaderboardEntry? {
         dataSource.connection.use { c ->
             val mine = c.prepareStatement(
-                "SELECT score, total_elapsed_ms FROM leaderboard_entry WHERE pack_id=? AND pack_version=? AND handle=?",
+                """
+                SELECT le.score, le.total_elapsed_ms, i.display_name
+                FROM leaderboard_entry le
+                LEFT JOIN identity i ON i.handle = le.handle
+                WHERE le.pack_id=? AND le.pack_version=? AND le.handle=?
+                """.trimIndent(),
             ).use { ps ->
                 ps.setString(1, packId); ps.setInt(2, packVersion); ps.setString(3, handle)
                 ps.executeQuery().use { rs ->
                     if (!rs.next()) return null
-                    rs.getInt("score") to rs.getLong("total_elapsed_ms")
+                    Triple(rs.getInt("score"), rs.getLong("total_elapsed_ms"), rs.getString("display_name"))
                 }
             }
-            val (score, elapsed) = mine
+            val (score, elapsed, displayName) = mine
             val rank = c.prepareStatement(
                 """
                 SELECT count(*) + 1 AS rank FROM leaderboard_entry
@@ -63,7 +75,7 @@ class LeaderboardRepository(private val dataSource: DataSource) {
                 ps.setInt(3, score); ps.setInt(4, score); ps.setLong(5, elapsed)
                 ps.executeQuery().use { rs -> rs.next(); rs.getInt("rank") }
             }
-            return LeaderboardEntry(rank = rank, handle = handle, score = score)
+            return LeaderboardEntry(rank = rank, handle = handle, score = score, displayName = displayName)
         }
     }
 }

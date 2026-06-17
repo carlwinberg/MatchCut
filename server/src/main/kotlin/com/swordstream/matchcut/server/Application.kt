@@ -1,11 +1,16 @@
 package com.swordstream.matchcut.server
 
+import com.swordstream.matchcut.protocol.NameError
+import com.swordstream.matchcut.protocol.NameView
 import com.swordstream.matchcut.protocol.ScoreSubmission
+import com.swordstream.matchcut.protocol.SetNameRequest
 import com.swordstream.matchcut.server.auth.DeviceKeyVerifier
 import com.swordstream.matchcut.server.auth.RejectingScoreAuthVerifier
 import com.swordstream.matchcut.server.auth.ScoreAuthVerifier
 import com.swordstream.matchcut.server.auth.ScorePrincipal
 import com.swordstream.matchcut.server.config.AppConfig
+import com.swordstream.matchcut.server.moderation.NamePolicy
+import com.swordstream.matchcut.server.moderation.NameVerdict
 import com.swordstream.matchcut.server.db.DbNonceStore
 import com.swordstream.matchcut.server.db.IdentityRepository
 import com.swordstream.matchcut.server.db.Migrations
@@ -40,6 +45,7 @@ import io.ktor.server.response.respond
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
+import io.ktor.server.routing.put
 import io.ktor.server.routing.routing
 import java.time.Instant
 import java.util.Base64
@@ -48,6 +54,23 @@ import kotlin.time.Duration.Companion.seconds
 /** Records a device-key registration (MCG-64). Injected so the route is testable without a DB. */
 fun interface IdentityRegistrar {
     fun register(handle: String, publicKey: ByteArray)
+}
+
+/**
+ * Reads/writes the device's chosen leaderboard name (MCG-91), keyed by the same
+ * base64url public key the registrar uses. Injected so the name routes are testable
+ * without a DB; the default is an inert store (name always unset).
+ */
+interface DisplayNameStore {
+    fun get(publicKeyBase64: String): String?
+    fun set(publicKeyBase64: String, handle: String, name: String)
+
+    companion object {
+        val Inert = object : DisplayNameStore {
+            override fun get(publicKeyBase64: String): String? = null
+            override fun set(publicKeyBase64: String, handle: String, name: String) {}
+        }
+    }
 }
 
 /**
@@ -82,6 +105,11 @@ fun main() {
             registrar = IdentityRegistrar { handle, publicKey ->
                 identities.upsert(Base64.getUrlEncoder().encodeToString(publicKey), handle)
             },
+            names = object : DisplayNameStore {
+                override fun get(publicKeyBase64: String) = identities.displayName(publicKeyBase64)
+                override fun set(publicKeyBase64: String, handle: String, name: String) =
+                    identities.setDisplayName(publicKeyBase64, handle, name)
+            },
         )
     }.start(wait = true)
 }
@@ -114,6 +142,7 @@ fun Application.module(
     score: ScoreService = ScoreService { _, _, _ -> error("scoring not configured") },
     leaderboard: LeaderboardReader = LeaderboardReader { _, _, _, _ -> error("leaderboard not configured") },
     registrar: IdentityRegistrar = IdentityRegistrar { _, _ -> },
+    names: DisplayNameStore = DisplayNameStore.Inert,
     rateLimits: RateLimits = RateLimits(),
 ) {
     install(ContentNegotiation) { json() }
@@ -177,6 +206,33 @@ fun Application.module(
                             ?: return@post call.respond(HttpStatusCode.BadRequest, "no device key on principal")
                         registrar.register(principal.handle, publicKey)
                         call.respond(HttpStatusCode.NoContent)
+                    }
+
+                    // The device's current leaderboard name (MCG-91); null when unset.
+                    get("/identity/name") {
+                        val principal = call.principal<ScorePrincipal>()!!
+                        val publicKey = principal.publicKey
+                            ?: return@get call.respond(HttpStatusCode.BadRequest, "no device key on principal")
+                        val pk = Base64.getUrlEncoder().encodeToString(publicKey)
+                        call.respond(NameView(displayName = names.get(pk)))
+                    }
+
+                    // Set/change the leaderboard name (MCG-91). The server is the
+                    // authoritative moderation gate since the board is public: a clean
+                    // name is stored + echoed back canonical; a rejected one is a 422.
+                    put("/identity/name") {
+                        val principal = call.principal<ScorePrincipal>()!!
+                        val publicKey = principal.publicKey
+                            ?: return@put call.respond(HttpStatusCode.BadRequest, "no device key on principal")
+                        val requested = call.receive<SetNameRequest>().name
+                        when (val verdict = NamePolicy.check(requested)) {
+                            is NameVerdict.Accepted -> {
+                                names.set(Base64.getUrlEncoder().encodeToString(publicKey), principal.handle, verdict.name)
+                                call.respond(NameView(displayName = verdict.name))
+                            }
+                            is NameVerdict.Rejected ->
+                                call.respond(HttpStatusCode.UnprocessableEntity, NameError(verdict.reason))
+                        }
                     }
 
                     // Submit answers + timing, server re-scores (MCG-58).

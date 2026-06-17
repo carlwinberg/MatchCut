@@ -53,7 +53,28 @@ data class LeaderboardEntry(
     val rank: Int,
     val handle: String,
     val score: Int,
+    /**
+     * The player's chosen display name (MCG-91), or null if they haven't set one —
+     * in which case the client falls back to showing the [handle]. The name is a
+     * mutable label; [handle] remains the stable identity used to match "you".
+     */
+    val displayName: String? = null,
 )
+
+/**
+ * The current device's chosen leaderboard name (`GET /identity/name`, MCG-91).
+ * [displayName] is null when the player hasn't set one yet.
+ */
+@Serializable
+data class NameView(val displayName: String? = null)
+
+/** Set the device's leaderboard name (`PUT /identity/name`, MCG-91). */
+@Serializable
+data class SetNameRequest(val name: String)
+
+/** Why a proposed name was rejected (`422` from `PUT /identity/name`, MCG-91). */
+@Serializable
+data class NameError(val reason: String)
 
 /**
  * A weekly leaderboard read (`GET /leaderboard`): the top-N plus the caller's own

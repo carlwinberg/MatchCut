@@ -22,8 +22,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
-/** One leaderboard standing. */
-data class LeaderboardRow(val rank: Int, val handle: String, val score: Int, val isYou: Boolean)
+/** One leaderboard standing. [displayName] is the player's chosen name (MCG-91), or
+ *  null to fall back to the [handle]. [handle] stays the stable identity for "you". */
+data class LeaderboardRow(
+    val rank: Int,
+    val handle: String,
+    val score: Int,
+    val isYou: Boolean,
+    val displayName: String? = null,
+) {
+    /** What to show for this row: the chosen name, or the handle if none is set. */
+    val label: String get() = displayName ?: handle
+}
 
 /**
  * Source of leaderboard standings. The stub ships sample rows; [ApiLeaderboardSource]
@@ -62,10 +72,12 @@ class ApiLeaderboardSource(
 ) : LeaderboardSource {
     override suspend fun standings(yourHandle: String, yourScore: Int): List<LeaderboardRow> {
         val page = client.leaderboard(packId, packVersion) ?: return emptyList()
-        val rows = page.top.map { LeaderboardRow(it.rank, it.handle, it.score, isYou = it.handle == yourHandle) }
+        val rows = page.top.map {
+            LeaderboardRow(it.rank, it.handle, it.score, isYou = it.handle == yourHandle, displayName = it.displayName)
+        }
         val you = page.you
         return if (you != null && rows.none { it.isYou }) {
-            rows + LeaderboardRow(you.rank, you.handle, you.score, isYou = true)
+            rows + LeaderboardRow(you.rank, you.handle, you.score, isYou = true, displayName = you.displayName)
         } else {
             rows
         }
@@ -85,7 +97,9 @@ fun LeaderboardScreen(
     provisional: Boolean,
     rows: List<LeaderboardRow>,
     onBack: () -> Unit,
+    onEditName: (currentName: String?) -> Unit = {},
 ) {
+    val myName = rows.firstOrNull { it.isYou }?.displayName
     Surface(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp),
@@ -95,12 +109,21 @@ fun LeaderboardScreen(
             Text(weekTitle, style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurface)
             Spacer(Modifier.height(20.dp))
 
-            Text(
-                "Playing as $handle",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(20.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    "Playing as ${myName ?: handle}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                TextButton(onClick = { onEditName(myName) }) {
+                    Text(if (myName == null) "Set name" else "Edit name")
+                }
+            }
+            Spacer(Modifier.height(12.dp))
 
             rows.forEach { row ->
                 RowItem(row, provisional)
@@ -124,7 +147,7 @@ private fun RowItem(row: LeaderboardRow, provisional: Boolean) {
         Row(modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("${row.rank}", modifier = Modifier.width(32.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Medium)
             Text(
-                if (row.isYou) "${row.handle} (you)" else row.handle,
+                if (row.isYou) "${row.label} (you)" else row.label,
                 modifier = Modifier.weight(1f),
                 color = MaterialTheme.colorScheme.onSurface,
                 fontWeight = if (row.isYou) FontWeight.SemiBold else FontWeight.Normal,
