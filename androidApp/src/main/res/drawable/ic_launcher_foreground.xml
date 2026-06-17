@@ -1,0 +1,23 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Filmstrip body (paper), centred within the adaptive-icon safe zone. -->
+    <path
+        android:fillColor="#F5F7FA"
+        android:pathData="M24,34 H84 A6,6 0 0 1 90,40 V68 A6,6 0 0 1 84,74 H24 A6,6 0 0 1 18,68 V40 A6,6 0 0 1 24,34 Z" />
+
+    <!-- Sprocket holes (slate, reads as punched through to the background): 6 top, 6 bottom. -->
+    <path
+        android:fillColor="#22303F"
+        android:pathData="M24.5,38 h5 v5 h-5 z M35.5,38 h5 v5 h-5 z M46.5,38 h5 v5 h-5 z M57.5,38 h5 v5 h-5 z M68.5,38 h5 v5 h-5 z M79.5,38 h5 v5 h-5 z M24.5,65 h5 v5 h-5 z M35.5,65 h5 v5 h-5 z M46.5,65 h5 v5 h-5 z M57.5,65 h5 v5 h-5 z M68.5,65 h5 v5 h-5 z M79.5,65 h5 v5 h-5 z" />
+
+    <!-- The cut: a diagonal slice across the strip. -->
+    <path
+        android:strokeColor="#22303F"
+        android:strokeWidth="6"
+        android:strokeLineCap="round"
+        android:pathData="M90,32 L18,76" />
+</vector>
