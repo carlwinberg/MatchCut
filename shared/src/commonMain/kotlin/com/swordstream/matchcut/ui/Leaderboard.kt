@@ -4,23 +4,21 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.unit.dp
+import com.swordstream.matchcut.ui.theme.MatchCutSurface
+import com.swordstream.matchcut.ui.theme.matchCut
+import com.swordstream.matchcut.ui.theme.matchCutType
 
 /** One leaderboard standing. [displayName] is the player's chosen name (MCG-91), or
  *  null to fall back to the [handle]. [handle] stays the stable identity for "you". */
@@ -85,78 +83,109 @@ class ApiLeaderboardSource(
 }
 
 /**
- * Leaderboard / your-rank surface (MCG-43). Your row is highlighted; while your
- * score is provisional (local, not yet server-confirmed per MCG-39) it carries a
- * "provisional" tag. The handle is the device-derived pseudonym (MCG-10) — shown,
- * not entered: there is no sign-in and no chosen nickname.
+ * The standings / your-rank surface as the week's **results page** (MCG-163). Auditorium
+ * surface: the masthead device + issue line, then a rule-separated listings table — no
+ * zebra cards. Rank in Fraunces oldstyle numerals, the device-derived pseudonymous handle
+ * (MCG-10; shown, not entered) in Newsreader, score in Inter tabular numerals. The
+ * player's own row is marked with a tungsten left-rule and a `YOU` tag (not a fill); while
+ * the score is provisional (local, pre server-confirm per MCG-39) it carries a quiet tag.
+ * This is the one networked read surface — play and reveal stay offline.
  */
 @Composable
 fun LeaderboardScreen(
     weekTitle: String,
+    issueNumber: Int?,
+    theme: String?,
+    dateIso: String?,
+    closesDate: String?,
+    isOpen: Boolean,
     handle: String,
     provisional: Boolean,
     rows: List<LeaderboardRow>,
     onBack: () -> Unit,
     onEditName: (currentName: String?) -> Unit = {},
 ) {
-    val myName = rows.firstOrNull { it.isYou }?.displayName
-    Surface(modifier = Modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp),
+    EditorialScreen(MatchCutSurface.Auditorium) {
+        val colors = MaterialTheme.matchCut
+        val type = MaterialTheme.matchCutType
+        val myName = rows.firstOrNull { it.isYou }?.displayName
+
+        Spacer(Modifier.height(12.dp))
+        Masthead(issueNumber = issueNumber, theme = theme, dateIso = dateIso)
+        Spacer(Modifier.height(36.dp))
+
+        Kicker("Standings")
+        Spacer(Modifier.height(8.dp))
+        Text(weekTitle, style = type.title, color = colors.textPrimary)
+        Spacer(Modifier.height(10.dp))
+        Text(
+            windowLine(isOpen, closesDate),
+            style = type.label,
+            color = if (isOpen) colors.spotLight else colors.textRecede,
+        )
+        Spacer(Modifier.height(18.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Spacer(Modifier.height(16.dp))
-            Text("This week", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(weekTitle, style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurface)
-            Spacer(Modifier.height(20.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    "Playing as ${myName ?: handle}",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                TextButton(onClick = { onEditName(myName) }) {
-                    Text(if (myName == null) "Set name" else "Edit name")
-                }
-            }
-            Spacer(Modifier.height(12.dp))
-
-            rows.forEach { row ->
-                RowItem(row, provisional)
-                Spacer(Modifier.height(8.dp))
-            }
-
-            Spacer(Modifier.height(16.dp))
-            TextButton(onClick = onBack) { Text("Back to play") }
-            Spacer(Modifier.height(24.dp))
+            Text("Playing as ${myName ?: handle}", style = type.credit, color = colors.textSecondary)
+            QuietAction(if (myName == null) "Set name" else "Edit name", onClick = { onEditName(myName) })
         }
+        Spacer(Modifier.height(8.dp))
+        HairlineRule()
+
+        rows.forEach { row ->
+            RowItem(row, provisional)
+            HairlineRule()
+        }
+
+        Spacer(Modifier.height(20.dp))
+        EditorialButton("Back to play", onClick = onBack, filled = false, modifier = Modifier.fillMaxWidth())
+        Spacer(Modifier.height(24.dp))
     }
+}
+
+/** `OPEN · CLOSES 12 JUN` while the window is live, else `CLOSED` for an archived week. */
+private fun windowLine(isOpen: Boolean, closesDate: String?): String = when {
+    isOpen && closesDate != null -> "OPEN   ·   CLOSES ${shortDate(closesDate)}"
+    isOpen -> "OPEN"
+    else -> "CLOSED"
 }
 
 @Composable
 private fun RowItem(row: LeaderboardRow, provisional: Boolean) {
-    Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = if (row.isYou) CalmCorrect.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceVariant,
-        modifier = Modifier.fillMaxWidth(),
+    val colors = MaterialTheme.matchCut
+    val type = MaterialTheme.matchCutType
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            // The player's own row carries a tungsten left-rule, not a fill.
+            .drawBehind { if (row.isYou) drawRect(colors.spot, size = Size(2.dp.toPx(), size.height)) }
+            .padding(start = if (row.isYou) 14.dp else 0.dp)
+            .padding(vertical = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("${row.rank}", modifier = Modifier.width(32.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Medium)
-            Text(
-                if (row.isYou) "${row.label} (you)" else row.label,
-                modifier = Modifier.weight(1f),
-                color = MaterialTheme.colorScheme.onSurface,
-                fontWeight = if (row.isYou) FontWeight.SemiBold else FontWeight.Normal,
-            )
-            if (row.isYou && provisional) {
-                Text("provisional", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
-                Spacer(Modifier.width(10.dp))
+        Text(
+            "${row.rank}",
+            modifier = Modifier.width(36.dp),
+            style = type.numeral,
+            color = if (row.isYou) colors.spot else colors.textSecondary,
+        )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(row.label, style = type.body, color = colors.textPrimary)
+            if (row.isYou) {
+                Spacer(Modifier.height(2.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("YOU", style = type.label, color = colors.spot)
+                    if (provisional) {
+                        Spacer(Modifier.width(10.dp))
+                        Text("provisional", style = type.label, color = colors.textRecede)
+                    }
+                }
             }
-            Text("${row.score}", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
         }
+        Text("${row.score}", style = type.figure, color = colors.textPrimary)
     }
 }

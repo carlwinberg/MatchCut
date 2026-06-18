@@ -163,18 +163,21 @@ fun MatchCutApp(
                 )
             }
 
-            screen == Screen.Board -> LegacyShell {
-                LeaderboardScreen(
-                    weekTitle = home.title ?: "This week",
-                    handle = handle,
-                    provisional = provisional, // clears once the server confirms the score
-                    rows = rows,
-                    onBack = { screen = Screen.Home },
-                    onEditName = { existing ->
-                        currentName = existing; nameEditing = true; nameError = null; screen = Screen.Name
-                    },
-                )
-            }
+            screen == Screen.Board -> LeaderboardScreen(
+                weekTitle = home.title ?: "This week",
+                issueNumber = home.issueNumber,
+                theme = home.theme,
+                dateIso = home.releaseDate,
+                closesDate = home.closesDate,
+                isOpen = home.isOpen,
+                handle = handle,
+                provisional = provisional, // clears once the server confirms the score
+                rows = rows,
+                onBack = { screen = Screen.Home },
+                onEditName = { existing ->
+                    currentName = existing; nameEditing = true; nameError = null; screen = Screen.Name
+                },
+            )
 
             else -> HomeScreen(
                 info = home,
