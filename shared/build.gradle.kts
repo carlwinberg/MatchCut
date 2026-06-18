@@ -1,3 +1,4 @@
+import org.jetbrains.compose.resources.ResourcesExtension.ResourceClassGeneration
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -32,6 +33,10 @@ kotlin {
             implementation(compose.foundation)
             implementation(compose.material3)
             implementation(compose.ui)
+            // Bundled OFL typefaces for the "Tungsten & Paper" theme (MCG-159):
+            // Fraunces / Newsreader / Inter under composeResources/font/, reached
+            // through the generated MatchCutRes accessor.
+            implementation(compose.components.resources)
 
             // Shared wire contract with the server (MCG-56). api so the DTOs are
             // visible to androidApp through :shared.
@@ -66,6 +71,15 @@ kotlin {
             implementation(libs.sqldelight.sqlite.driver)
         }
     }
+}
+
+// Generate the typed resource accessor for the bundled fonts (MCG-159). Pinned to a
+// stable package so theme code imports it directly; Always so it generates even though
+// :shared is a library module.
+compose.resources {
+    publicResClass = true
+    packageOfResClass = "com.swordstream.matchcut.ui.theme.generated"
+    generateResClass = ResourceClassGeneration.Always
 }
 
 android {
