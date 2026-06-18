@@ -1,0 +1,204 @@
+package com.swordstream.matchcut.ui
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import com.swordstream.matchcut.ui.theme.MatchCutSurface
+import com.swordstream.matchcut.ui.theme.MatchCutTheme
+import com.swordstream.matchcut.ui.theme.matchCut
+import com.swordstream.matchcut.ui.theme.matchCutType
+
+/**
+ * A themed, full-bleed screen scaffold: paints the [surface] ground behind the system
+ * bars, then insets a scrolling content column to the safe-drawing area (edge-to-edge
+ * is the default on targetSdk 35). The single place screens get their ground + insets,
+ * so individual screens carry only their own composition.
+ */
+@Composable
+fun EditorialScreen(
+    surface: MatchCutSurface,
+    modifier: Modifier = Modifier,
+    horizontalPadding: androidx.compose.ui.unit.Dp = 24.dp,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    MatchCutTheme(surface) {
+        Box(Modifier.fillMaxSize().background(MaterialTheme.matchCut.ground)) {
+            Column(
+                modifier
+                    .fillMaxSize()
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = horizontalPadding),
+                content = content,
+            )
+        }
+    }
+}
+
+/**
+ * The shared editorial vocabulary for the "Tungsten & Paper" surfaces (MCG-158):
+ * the masthead device, hairline rules and letterspaced caps kickers. Structure is
+ * carried by rules and type, not heavy cards, so these are the only "chrome" the
+ * screens need. Everything reads the semantic theme — no raw hex or sp here.
+ */
+
+/** A true 1px hairline rule (defaults to the surface rule colour). */
+@Composable
+fun HairlineRule(modifier: Modifier = Modifier, color: Color = MaterialTheme.matchCut.rule) {
+    Box(modifier.fillMaxWidth().height(1.dp).drawBehind { drawRect(color) })
+}
+
+/** A letterspaced caps kicker — "THIS WEEK", "STANDINGS". */
+@Composable
+fun Kicker(text: String, modifier: Modifier = Modifier, color: Color = MaterialTheme.matchCut.textSecondary) {
+    Text(text.uppercase(), modifier = modifier, style = MaterialTheme.matchCutType.kicker, color = color)
+}
+
+/** "Match Cut" — the periodical wordmark in Fraunces. */
+@Composable
+fun Wordmark(modifier: Modifier = Modifier, color: Color = MaterialTheme.matchCut.textPrimary) {
+    Text("Match Cut", modifier = modifier, style = MaterialTheme.matchCutType.wordmark, color = color)
+}
+
+/**
+ * The running masthead used by the Auditorium surfaces (home + standings): the
+ * wordmark, a thin tungsten rule, then the issue line — `NO. 23 · FILM-NOIR · 5 JUN`
+ * — in letterspaced Inter caps with the issue number picked out in tungsten.
+ */
+@Composable
+fun Masthead(
+    issueNumber: Int?,
+    theme: String?,
+    dateIso: String?,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MaterialTheme.matchCut
+    Box(modifier) {
+        androidx.compose.foundation.layout.Column {
+            Wordmark()
+            Spacer(Modifier.height(10.dp))
+            HairlineRule(color = colors.spot)
+            Spacer(Modifier.height(8.dp))
+            Text(issueLine(issueNumber, theme, dateIso), style = MaterialTheme.matchCutType.label)
+        }
+    }
+}
+
+/** Builds `NO. 23 · FILM-NOIR · 5 JUN`, the issue number in [spot], the rest secondary. */
+@Composable
+private fun issueLine(issueNumber: Int?, theme: String?, dateIso: String?): AnnotatedString {
+    val colors = MaterialTheme.matchCut
+    val parts = buildList {
+        issueNumber?.let { add("NO. $it" to true) }
+        theme?.let { add(it.replace('_', '-').uppercase() to false) }
+        dateIso?.let { add(shortDate(it) to false) }
+    }
+    return buildAnnotatedString {
+        parts.forEachIndexed { i, (text, isIssue) ->
+            if (i > 0) withStyle(SpanStyle(color = colors.textRecede)) { append("   ·   ") }
+            withStyle(SpanStyle(color = if (isIssue) colors.spotLight else colors.textSecondary)) { append(text) }
+        }
+    }
+}
+
+/**
+ * The editorial action. The primary weekly action is a **filled tungsten** plate (the
+ * one solid spot of colour, per the warmth pass on MCG-158); secondary/continue actions
+ * use a tungsten **outline**. The label is letterspaced Inter caps, near-rectangular —
+ * a printer's plate, not a pill.
+ */
+@Composable
+fun EditorialButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    filled: Boolean = true,
+    enabled: Boolean = true,
+) {
+    val colors = MaterialTheme.matchCut
+    val shape = RoundedCornerShape(3.dp)
+    val content = if (filled) colors.onSpot else colors.spot
+    Surface(
+        shape = shape,
+        color = if (filled) colors.spot else Color.Transparent,
+        contentColor = content,
+        modifier = modifier
+            .then(if (filled) Modifier else Modifier.border(BorderStroke(1.dp, colors.spot), shape))
+            .alpha(if (enabled) 1f else 0.4f)
+            .then(if (enabled) Modifier.clickable(onClick = onClick) else Modifier),
+    ) {
+        Text(
+            text.uppercase(),
+            style = MaterialTheme.matchCutType.label,
+            color = content,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp, horizontal = 24.dp),
+        )
+    }
+}
+
+/** A quiet, ruleless caps action — "ARCHIVE", "STANDINGS" — that sits below the plate. */
+@Composable
+fun QuietAction(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Text(
+        text.uppercase(),
+        style = MaterialTheme.matchCutType.label,
+        color = MaterialTheme.matchCut.textSecondary,
+        textAlign = TextAlign.Center,
+        modifier = modifier.clickable(onClick = onClick).padding(vertical = 12.dp, horizontal = 8.dp),
+    )
+}
+
+private val MONTHS = arrayOf(
+    "JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC",
+)
+
+/** ISO `YYYY-MM-DD` → periodical short date, e.g. `5 JUN`. Returns the input if unparseable. */
+fun shortDate(iso: String): String {
+    if (iso.length < 10) return iso
+    val month = iso.substring(5, 7).toIntOrNull() ?: return iso
+    val day = iso.substring(8, 10).toIntOrNull() ?: return iso
+    if (month !in 1..12) return iso
+    return "$day ${MONTHS[month - 1]}"
+}
+
+/** 4 → `4TH`, 1 → `1ST` (caps, for the standings nudge). */
+fun ordinal(n: Int): String {
+    val suffix = if (n % 100 in 11..13) "TH" else when (n % 10) {
+        1 -> "ST"; 2 -> "ND"; 3 -> "RD"; else -> "TH"
+    }
+    return "$n$suffix"
+}
+
+/** The periodical issue number, parsed from the ISO-week in a pack id (`…-w23` → 23). */
+fun issueNumberFromPackId(packId: String): Int? =
+    Regex("-w(\\d{1,2})").find(packId)?.groupValues?.get(1)?.toIntOrNull()

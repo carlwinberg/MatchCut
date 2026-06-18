@@ -2,41 +2,43 @@ package com.swordstream.matchcut.ui
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.unit.dp
 import com.swordstream.matchcut.pack.PackOption
 import com.swordstream.matchcut.pack.PackQuestion
-
-/** Reveal state for the current question (null until answered). */
-data class Reveal(
-    val chosenOptionId: String,
-    val correctOptionId: String,
-    val whyHeadline: String, // "why it's Sunset Boulevard"
-    val explanation: String,
-)
+import com.swordstream.matchcut.ui.theme.MatchCutSurface
+import com.swordstream.matchcut.ui.theme.matchCut
+import com.swordstream.matchcut.ui.theme.matchCutType
 
 /**
- * The play/reveal screen (MCG-41). Calm by design: a quiet tick + streak on
- * correct, wrong options DIM rather than turn red, and the explanation lands in
- * serif under a "why it's X" headline. Stateless — the session drives it (MCG-42).
+ * The play / question screen — *the auditorium* (MCG-161). You answer in the dark:
+ * a caps running header (`Q1 / 10 · FILM-NOIR`) over a thin rule, the prompt in
+ * Newsreader, and the options as a hairline-rule-separated list (not cards), each row
+ * a Fraunces option letter + Newsreader text. Selection is calm and tungsten-marked —
+ * a tungsten top-rule and a small dot — then a quiet Confirm commits it; nothing is
+ * colour-coded here and there is no buzzer. The reveal lives on its own lit page
+ * (MCG-162), reached by a dark→paper match cut once [onAnswer] fires. All ten text-only
+ * question types route through this one layout. Stateless and fully offline (MCG-42).
  */
 @Composable
 fun PlayScreen(
@@ -44,94 +46,98 @@ fun PlayScreen(
     questionNumber: Int,
     totalQuestions: Int,
     streak: Int,
-    reveal: Reveal?,
+    theme: String?,
     onAnswer: (optionId: String) -> Unit,
-    onNext: () -> Unit,
 ) {
-    Surface(modifier = Modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp),
+    EditorialScreen(MatchCutSurface.Auditorium) {
+        val colors = MaterialTheme.matchCut
+        val type = MaterialTheme.matchCutType
+
+        // Selection resets per question.
+        var selected by remember(question.id) { mutableStateOf<String?>(null) }
+
+        Spacer(Modifier.height(16.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 20.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text(
-                    "Question $questionNumber of $totalQuestions",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.labelLarge,
-                )
-                if (streak > 0) {
-                    Text("✓ streak $streak", color = CalmCorrect, fontWeight = FontWeight.Medium)
-                }
+            val head = buildString {
+                append("Q$questionNumber / $totalQuestions")
+                theme?.let { append("   ·   ${it.replace('_', '-').uppercase()}") }
             }
-
-            Text(
-                question.prompt.trim(),
-                style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Spacer(Modifier.height(28.dp))
-
-            question.options.forEach { option ->
-                OptionCard(option, reveal, enabled = reveal == null, onClick = { onAnswer(option.id) })
-                Spacer(Modifier.height(12.dp))
-            }
-
-            if (reveal != null) {
-                Spacer(Modifier.height(20.dp))
-                WhyPanel(reveal)
-                Spacer(Modifier.height(28.dp))
-                Button(onClick = onNext, modifier = Modifier.align(Alignment.End)) { Text("Next") }
-                Spacer(Modifier.height(24.dp))
+            Text(head, style = type.label, color = colors.textSecondary)
+            // No countdown timer exists in the engine state (timing is recorded for
+            // re-scoring, never surfaced) and calm-by-design wins, so the right slot
+            // carries the live streak as a tabular figure rather than an invented clock.
+            if (streak > 0) {
+                Text("✓ $streak", style = type.figure, color = colors.correct)
             }
         }
+        Spacer(Modifier.height(12.dp))
+        HairlineRule()
+        Spacer(Modifier.height(28.dp))
+
+        Text(question.prompt.trim(), style = type.prompt, color = colors.textPrimary)
+        Spacer(Modifier.height(28.dp))
+
+        question.options.forEachIndexed { i, option ->
+            if (i > 0) HairlineRule()
+            OptionRow(option = option, isSelected = selected == option.id, onClick = { selected = option.id })
+        }
+        HairlineRule()
+
+        Spacer(Modifier.height(28.dp))
+        EditorialButton(
+            text = "Confirm",
+            onClick = { selected?.let(onAnswer) },
+            filled = false,
+            enabled = selected != null,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(10.dp))
+        Text(
+            if (selected == null) "Choose an answer" else "Tap confirm to lock it in",
+            style = type.label,
+            color = colors.textRecede,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+        )
+        Spacer(Modifier.height(24.dp))
     }
 }
 
+/**
+ * One option as a row in a rule-separated list. Unselected rows recede to ash; the
+ * selected row lifts to the reading colour with a tungsten top-rule and a tungsten dot.
+ * Nothing here signals correctness — that is the lit page's job (MCG-162).
+ */
 @Composable
-private fun OptionCard(option: PackOption, reveal: Reveal?, enabled: Boolean, onClick: () -> Unit) {
-    val isCorrect = reveal != null && option.id == reveal.correctOptionId
-    val isChosenWrong = reveal != null && option.id == reveal.chosenOptionId && !isCorrect
-    val dim = reveal != null && !isCorrect // wrong options fade; never red
+private fun OptionRow(option: PackOption, isSelected: Boolean, onClick: () -> Unit) {
+    val colors = MaterialTheme.matchCut
+    val type = MaterialTheme.matchCutType
 
-    Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = if (isCorrect) CalmCorrect.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceVariant,
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .then(if (enabled) Modifier.clickable(onClick = onClick) else Modifier)
-            .alpha(if (dim) 0.45f else 1f),
+            .clickable(onClick = onClick)
+            .drawBehind { if (isSelected) drawRect(colors.spot, size = Size(size.width, 2.dp.toPx())) }
+            .padding(vertical = 18.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(modifier = Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(option.text, modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface)
-            when {
-                isCorrect -> Text("✓", color = CalmCorrect, fontWeight = FontWeight.Bold)
-                isChosenWrong -> Text("your pick", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
-            }
-        }
-    }
-}
-
-@Composable
-private fun WhyPanel(reveal: Reveal) {
-    Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(Modifier.padding(20.dp)) {
-            Text(
-                reveal.whyHeadline,
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                fontWeight = FontWeight.SemiBold,
-            )
-            Spacer(Modifier.height(10.dp))
-            Text(reveal.explanation.trim(), style = RevealStyle, color = MaterialTheme.colorScheme.onSurface)
+        Text(
+            option.id.lowercase(),
+            style = type.numeral,
+            color = if (isSelected) colors.spot else colors.textRecede,
+            modifier = Modifier.width(30.dp),
+        )
+        Text(
+            option.text,
+            modifier = Modifier.weight(1f),
+            style = type.body,
+            color = if (isSelected) colors.textPrimary else colors.textRecede,
+        )
+        if (isSelected) {
+            Box(Modifier.size(7.dp).clip(CircleShape).drawBehind { drawRect(colors.spot) })
         }
     }
 }

@@ -43,8 +43,14 @@ class PlayController(
         reveal = Reveal(
             chosenOptionId = outcome.chosenOptionId,
             correctOptionId = outcome.correctOptionId,
-            whyHeadline = "why it's $correctText",
+            correctTitle = correctText,
+            isCorrect = outcome.chosenOptionId == outcome.correctOptionId,
+            streak = session.streak,
             explanation = current.explanation,
+            source = current.source,
+            // Type-only TMDB fact caption — decoration on the reveal, nothing depends on
+            // it (the no-media-surface invariant holds).
+            entityCaption = current.entity?.let { "${it.title} · ${it.year}" },
         )
     }
 
