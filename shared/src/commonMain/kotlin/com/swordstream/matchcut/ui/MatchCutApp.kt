@@ -2,19 +2,12 @@ package com.swordstream.matchcut.ui
 
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -24,11 +17,11 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.swordstream.matchcut.ui.theme.MatchCutSurface
+import com.swordstream.matchcut.ui.theme.matchCut
+import com.swordstream.matchcut.ui.theme.matchCutType
 import com.swordstream.matchcut.data.NameGateway
 import com.swordstream.matchcut.data.NameLookup
 import com.swordstream.matchcut.data.NameUpdate
@@ -118,50 +111,46 @@ fun MatchCutApp(
                 }
             }
 
-            screen == Screen.Play && c?.result != null -> LegacyShell {
-                ResultScreen(
-                    c.result!!,
-                    onSeeRank = {
-                        // The arcade beat (MCG-91): on the way to the board, if the player
-                        // has no name yet, ask for one first. Offline (name state unknown)
-                        // we just go to the board — names need the server.
-                        scope.launch {
-                            when (val look = nameGateway.current()) {
-                                is NameLookup.Known -> {
-                                    currentName = look.name
-                                    if (look.name == null) {
-                                        nameEditing = false; nameError = null; screen = Screen.Name
-                                    } else {
-                                        screen = Screen.Board
-                                    }
+            screen == Screen.Play && c?.result != null -> ResultScreen(
+                c.result!!,
+                onSeeRank = {
+                    // The arcade beat (MCG-91): on the way to the board, if the player has
+                    // no name yet, ask for one first. Offline (name state unknown) we just
+                    // go to the board — names need the server.
+                    scope.launch {
+                        when (val look = nameGateway.current()) {
+                            is NameLookup.Known -> {
+                                currentName = look.name
+                                if (look.name == null) {
+                                    nameEditing = false; nameError = null; screen = Screen.Name
+                                } else {
+                                    screen = Screen.Board
                                 }
-                                NameLookup.Unavailable -> screen = Screen.Board
                             }
+                            NameLookup.Unavailable -> screen = Screen.Board
                         }
-                    },
-                )
-            }
+                    }
+                },
+            )
 
-            screen == Screen.Name -> LegacyShell {
-                NameEntryScreen(
-                    initial = currentName ?: "",
-                    postRun = !nameEditing,
-                    error = nameError,
-                    submitting = nameSubmitting,
-                    onSubmit = { typed ->
-                        scope.launch {
-                            nameSubmitting = true
-                            nameError = null
-                            when (val r = nameGateway.set(typed)) {
-                                is NameUpdate.Accepted -> { currentName = r.name; nameSubmitting = false; screen = Screen.Board }
-                                is NameUpdate.Rejected -> { nameError = r.reason; nameSubmitting = false }
-                                NameUpdate.Unavailable -> { nameError = "Couldn't reach the server — try again."; nameSubmitting = false }
-                            }
+            screen == Screen.Name -> NameEntryScreen(
+                initial = currentName ?: "",
+                postRun = !nameEditing,
+                error = nameError,
+                submitting = nameSubmitting,
+                onSubmit = { typed ->
+                    scope.launch {
+                        nameSubmitting = true
+                        nameError = null
+                        when (val r = nameGateway.set(typed)) {
+                            is NameUpdate.Accepted -> { currentName = r.name; nameSubmitting = false; screen = Screen.Board }
+                            is NameUpdate.Rejected -> { nameError = r.reason; nameSubmitting = false }
+                            NameUpdate.Unavailable -> { nameError = "Couldn't reach the server — try again."; nameSubmitting = false }
                         }
-                    },
-                    onDismiss = { nameError = null; screen = Screen.Board },
-                )
-            }
+                    }
+                },
+                onDismiss = { nameError = null; screen = Screen.Board },
+            )
 
             screen == Screen.Board -> LeaderboardScreen(
                 weekTitle = home.title ?: "This week",
@@ -189,51 +178,33 @@ fun MatchCutApp(
 }
 
 /**
- * Transitional scaffold for screens not yet re-skinned to "Tungsten & Paper": the old
- * theme + a full-bleed paper Surface, inset to the safe-drawing area (targetSdk 35 is
- * edge-to-edge by default, so without this the bottom controls render under the
- * navigation bar — MCG-89). Removed once every screen owns its surface.
+ * End-of-run summary (MCG-158), re-skinned for "Tungsten & Paper". Auditorium surface:
+ * a "Your run" kicker, the score as a Fraunces tally, a calm celadon best-streak line,
+ * the provisional note in serif, and a filled-tungsten primary action onward to the
+ * standings.
  */
 @Composable
-private fun LegacyShell(content: @Composable () -> Unit) {
-    MatchCutTheme {
-        Surface(modifier = Modifier.fillMaxSize()) {
-            Box(modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-                content()
-            }
-        }
-    }
-}
-
-@Composable
 private fun ResultScreen(result: SessionResult, onSeeRank: () -> Unit) {
-    Surface(modifier = Modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier.fillMaxSize().padding(32.dp),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Text("Nice run", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurface)
-            Spacer(Modifier.height(16.dp))
-            Text(
-                "${result.localScore} / ${result.total}",
-                style = MaterialTheme.typography.displayMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                fontWeight = FontWeight.SemiBold,
-            )
+    EditorialScreen(MatchCutSurface.Auditorium) {
+        val colors = MaterialTheme.matchCut
+        val type = MaterialTheme.matchCutType
+
+        Spacer(Modifier.height(64.dp))
+        Kicker("Your Run")
+        Spacer(Modifier.height(12.dp))
+        Text("${result.localScore} / ${result.total}", style = type.title, color = colors.textPrimary)
+        if (result.bestStreak > 0) {
             Spacer(Modifier.height(10.dp))
-            if (result.bestStreak > 0) {
-                Text("best streak ${result.bestStreak}", color = CalmCorrect, fontWeight = FontWeight.Medium)
-            }
-            Spacer(Modifier.height(28.dp))
-            Text(
-                "Provisional — the leaderboard re-scores your run.",
-                style = RevealStyle,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
-            Spacer(Modifier.height(28.dp))
-            Button(onClick = onSeeRank) { Text("See where you rank") }
+            Text("BEST STREAK ${result.bestStreak}", style = type.label, color = colors.correct)
         }
+        Spacer(Modifier.height(24.dp))
+        Text(
+            "Provisional — the standings re-score your run.",
+            style = type.standfirst,
+            color = colors.textSecondary,
+        )
+        Spacer(Modifier.height(28.dp))
+        EditorialButton("See where you rank", onClick = onSeeRank, modifier = Modifier.fillMaxWidth())
+        Spacer(Modifier.height(24.dp))
     }
 }
