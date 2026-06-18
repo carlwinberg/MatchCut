@@ -1,5 +1,7 @@
 package com.swordstream.matchcut.ui
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -95,16 +97,26 @@ fun MatchCutApp(
 
     Box(modifier = Modifier.fillMaxSize()) {
         when {
-            screen == Screen.Play && c != null && c.result == null -> PlayScreen(
-                question = c.question,
-                questionNumber = c.questionNumber,
-                totalQuestions = c.total,
-                streak = c.streak,
-                reveal = c.reveal,
-                theme = home.theme,
-                onAnswer = c::answer,
-                onNext = c::next,
-            )
+            // The brand's own match cut: cross-dissolve between the dark auditorium
+            // (question) and the lit page (reveal). Calm easing, no bounce (MCG-162).
+            screen == Screen.Play && c != null && c.result == null -> Crossfade(
+                targetState = c.reveal,
+                animationSpec = tween(durationMillis = 480),
+                label = "match-cut",
+            ) { rev ->
+                if (rev == null) {
+                    PlayScreen(
+                        question = c.question,
+                        questionNumber = c.questionNumber,
+                        totalQuestions = c.total,
+                        streak = c.streak,
+                        theme = home.theme,
+                        onAnswer = c::answer,
+                    )
+                } else {
+                    RevealScreen(reveal = rev, onNext = c::next)
+                }
+            }
 
             screen == Screen.Play && c?.result != null -> LegacyShell {
                 ResultScreen(
