@@ -95,17 +95,16 @@ fun MatchCutApp(
 
     Box(modifier = Modifier.fillMaxSize()) {
         when {
-            screen == Screen.Play && c != null && c.result == null -> LegacyShell {
-                PlayScreen(
-                    question = c.question,
-                    questionNumber = c.questionNumber,
-                    totalQuestions = c.total,
-                    streak = c.streak,
-                    reveal = c.reveal,
-                    onAnswer = c::answer,
-                    onNext = c::next,
-                )
-            }
+            screen == Screen.Play && c != null && c.result == null -> PlayScreen(
+                question = c.question,
+                questionNumber = c.questionNumber,
+                totalQuestions = c.total,
+                streak = c.streak,
+                reveal = c.reveal,
+                theme = home.theme,
+                onAnswer = c::answer,
+                onNext = c::next,
+            )
 
             screen == Screen.Play && c?.result != null -> LegacyShell {
                 ResultScreen(
