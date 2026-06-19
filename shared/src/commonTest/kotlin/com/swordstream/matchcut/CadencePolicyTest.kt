@@ -46,4 +46,23 @@ class CadencePolicyTest {
         assertEquals(1, CadencePolicy.daysUntil("2026-02-28", "2026-03-01")) // 2026 not leap
         assertEquals(2, CadencePolicy.daysUntil("2024-02-28", "2024-03-01")) // 2024 leap
     }
+
+    @Test
+    fun weekly_streak_counts_consecutive_iso_weeks() {
+        // First ever play (no stored date) starts the run at 1.
+        assertEquals(1, CadencePolicy.weeklyStreak(lastPlayedIso = null, todayIso = "2026-06-08", previousStreak = 0))
+
+        // Mondays of consecutive ISO weeks → +1.
+        assertEquals(3, CadencePolicy.weeklyStreak("2026-06-01", "2026-06-08", previousStreak = 2))
+        // Cross-week even when days span < 7 (Sun → next Mon is the next ISO week).
+        assertEquals(2, CadencePolicy.weeklyStreak("2026-06-07", "2026-06-08", previousStreak = 1))
+
+        // Same ISO week (a re-open) doesn't extend the streak.
+        assertEquals(2, CadencePolicy.weeklyStreak("2026-06-08", "2026-06-12", previousStreak = 2)) // Mon→Fri, same week
+        // Skipping a week resets to 1.
+        assertEquals(1, CadencePolicy.weeklyStreak("2026-06-01", "2026-06-15", previousStreak = 5))
+
+        // Legacy 0 from the old in-session value is treated as a real streak of 1.
+        assertEquals(2, CadencePolicy.weeklyStreak("2026-06-01", "2026-06-08", previousStreak = 0))
+    }
 }

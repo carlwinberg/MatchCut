@@ -1,5 +1,6 @@
 package com.swordstream.matchcut.engine
 
+import com.swordstream.matchcut.cadence.CadencePolicy
 import com.swordstream.matchcut.db.MatchCutDb
 import com.swordstream.matchcut.pack.Pack
 import com.swordstream.matchcut.pack.PackQuestion
@@ -93,11 +94,21 @@ class QuizSession internal constructor(
             local_score = correctCount.toLong(),
             id = sessionId,
         )
-        val existingBest = db.matchCutQueries.selectStreak().executeAsOneOrNull()?.best ?: 0L
+        // Weekly play streak (MCG-74): consecutive ISO weeks played, derived from the
+        // stored last-played date. This is NOT the in-session correct-answer run (that
+        // lives on SessionResult.bestStreak / the reveal) — the old code wrote that
+        // per-session leftover here and never wrote the date, so the feature never tracked
+        // weeks. `current`/`best` are now both the weekly streak.
+        val existing = db.matchCutQueries.selectStreak().executeAsOneOrNull()
+        val weeklyCurrent = if (todayIso == null) {
+            (existing?.current ?: 0L).toInt() // no date to reason about — hold the stored value
+        } else {
+            CadencePolicy.weeklyStreak(existing?.last_played_date, todayIso, (existing?.current ?: 0L).toInt())
+        }
         db.matchCutQueries.upsertStreak(
-            current = currentStreak.toLong(),
-            best = maxOf(existingBest, bestStreak.toLong()),
-            last_played_date = todayIso,
+            current = weeklyCurrent.toLong(),
+            best = maxOf(existing?.best ?: 0L, weeklyCurrent.toLong()),
+            last_played_date = todayIso ?: existing?.last_played_date,
         )
         return SessionResult(sessionId, pack.id, pack.packVersion, correctCount, total, bestStreak, results.toList())
     }

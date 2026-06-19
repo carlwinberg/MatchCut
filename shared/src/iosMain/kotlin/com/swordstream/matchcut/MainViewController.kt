@@ -37,7 +37,8 @@ fun MainViewController(): UIViewController {
     val playState = PlayGate(db).stateFor(current)
     val home = homeInfoFor(pack, entries, today, playState)
 
-    return ComposeUIViewController { MatchCutApp(home = home, startSession = { PlayController(engine, pack) }) }
+    // Pass today so the weekly play streak advances across weeks (MCG-74).
+    return ComposeUIViewController { MatchCutApp(home = home, startSession = { PlayController(engine, pack, today) }) }
 }
 
 private fun todayIso(): String {

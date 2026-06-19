@@ -68,6 +68,33 @@ class QuizEngineTest {
     }
 
     @Test
+    fun weekly_streak_advances_across_consecutive_weeks_and_resets_on_a_gap() {
+        val db = freshDb()
+        var clock = 0L
+        var n = 0
+        val engine = QuizEngine(db, now = { clock += 1000; clock }, newSessionId = { "s${n++}" })
+
+        fun play(today: String) {
+            val s = engine.start(pack())
+            repeat(s.total) { s.answer("a") } // answers don't matter to the weekly streak
+            s.finish(todayIso = today)
+        }
+        fun streak() = db.matchCutQueries.selectStreak().executeAsOne()
+
+        play("2026-06-01")                       // first play → 1
+        assertEquals(1L, streak().current)
+        assertEquals("2026-06-01", streak().last_played_date) // date is actually written now
+
+        play("2026-06-08")                       // consecutive ISO week → 2
+        assertEquals(2L, streak().current)
+
+        play("2026-06-22")                       // skipped a week → reset to 1
+        assertEquals(1L, streak().current)
+        assertEquals(2L, streak().best)          // best weekly streak retained
+        assertEquals("2026-06-22", streak().last_played_date)
+    }
+
+    @Test
     fun running_counts_track_right_and_wrong_so_far() {
         val db = freshDb()
         var clock = 0L

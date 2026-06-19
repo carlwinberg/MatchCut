@@ -77,7 +77,7 @@ class MainActivity : ComponentActivity() {
 
             MatchCutApp(
                 home = home,
-                startSession = { PlayController(engine, pack) },
+                startSession = { PlayController(engine, pack, today) }, // today → weekly streak (MCG-74)
                 handle = identity.handle,
                 board = board,
                 scoreSync = ScoreSync(scoreApi),
