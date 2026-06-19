@@ -94,6 +94,30 @@ class LeaderboardRepositoryDbTest {
     }
 
     @Test
+    fun tied_players_get_the_same_rank_in_top_and_standing() {
+        // MCG-72: a sequential row counter in top() handed exact ties (same score AND
+        // same total time) distinct ranks, while standing()/rankOf use strictly-better
+        // count + 1 (ties share a rank). They must now agree.
+        assumeTrue(DbTestSupport.available)
+        val repo = seed(
+            Triple("anna", 5, 2000),   // clear leader → rank 1
+            Triple("bea", 3, 4000),    // tied with cleo on (score, time)
+            Triple("cleo", 3, 4000),   // tied with bea
+            Triple("dan", 1, 9000),    // after the tie
+        )
+
+        val top = repo.top(pid, 1, limit = 20)
+        // bea/cleo share rank 2 (RANK skips to 4 for dan); handle breaks the display order.
+        assertEquals(listOf("anna", "bea", "cleo", "dan"), top.map { it.handle })
+        assertEquals(mapOf("anna" to 1, "bea" to 2, "cleo" to 2, "dan" to 4), top.associate { it.handle to it.rank })
+
+        // standing() agrees with the list for the tied pair and the one after.
+        assertEquals(2, repo.standing(pid, 1, "bea")!!.rank)
+        assertEquals(2, repo.standing(pid, 1, "cleo")!!.rank)
+        assertEquals(4, repo.standing(pid, 1, "dan")!!.rank)
+    }
+
+    @Test
     fun empty_pack_is_empty() {
         assumeTrue(DbTestSupport.available)
         val repo = seed()

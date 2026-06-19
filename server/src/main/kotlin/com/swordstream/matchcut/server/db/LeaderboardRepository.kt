@@ -12,12 +12,18 @@ class LeaderboardRepository(private val dataSource: DataSource) {
     /** Top [limit] standings for the week, ranked 1..N. The display name (MCG-91) is
      *  joined from the identity registry; null when the player hasn't set one. */
     fun top(packId: String, packVersion: Int, limit: Int): List<LeaderboardEntry> {
+        // Rank via SQL RANK() — "strictly-better count + 1", so tied (score, time)
+        // players share a rank, matching [standing]/SubmissionRepository.rankOf (MCG-72).
+        // (A sequential row counter handed ties distinct ranks, disagreeing with those.)
+        // The window is the whole week's board (no PARTITION), computed before LIMIT;
+        // handle is the final ORDER BY tiebreak so the returned ordering is total + stable.
         val sql = """
-            SELECT le.handle, le.score, i.display_name
+            SELECT le.handle, le.score, i.display_name,
+                   RANK() OVER (ORDER BY le.score DESC, le.total_elapsed_ms ASC) AS rank
             FROM leaderboard_entry le
             LEFT JOIN identity i ON i.handle = le.handle
             WHERE le.pack_id = ? AND le.pack_version = ?
-            ORDER BY le.score DESC, le.total_elapsed_ms ASC
+            ORDER BY le.score DESC, le.total_elapsed_ms ASC, le.handle ASC
             LIMIT ?
         """.trimIndent()
         dataSource.connection.use { c ->
@@ -27,11 +33,9 @@ class LeaderboardRepository(private val dataSource: DataSource) {
                 ps.setInt(3, limit)
                 ps.executeQuery().use { rs ->
                     val out = ArrayList<LeaderboardEntry>(limit)
-                    var rank = 0
                     while (rs.next()) {
-                        rank++
                         out += LeaderboardEntry(
-                            rank = rank,
+                            rank = rs.getInt("rank"),
                             handle = rs.getString("handle"),
                             score = rs.getInt("score"),
                             displayName = rs.getString("display_name"),
