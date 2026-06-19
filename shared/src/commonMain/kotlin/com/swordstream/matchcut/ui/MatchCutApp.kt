@@ -102,7 +102,8 @@ fun MatchCutApp(
                         question = c.question,
                         questionNumber = c.questionNumber,
                         totalQuestions = c.total,
-                        streak = c.streak,
+                        correct = c.correct,
+                        wrong = c.wrong,
                         theme = home.theme,
                         onAnswer = c::answer,
                     )

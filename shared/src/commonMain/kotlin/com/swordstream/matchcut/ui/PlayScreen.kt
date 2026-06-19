@@ -45,7 +45,8 @@ fun PlayScreen(
     question: PackQuestion,
     questionNumber: Int,
     totalQuestions: Int,
-    streak: Int,
+    correct: Int,
+    wrong: Int,
     theme: String?,
     onAnswer: (optionId: String) -> Unit,
 ) {
@@ -69,9 +70,11 @@ fun PlayScreen(
             Text(head, style = type.label, color = colors.textSecondary)
             // No countdown timer exists in the engine state (timing is recorded for
             // re-scoring, never surfaced) and calm-by-design wins, so the right slot
-            // carries the live streak as a tabular figure rather than an invented clock.
-            if (streak > 0) {
-                Text("✓ $streak", style = type.figure, color = colors.correct)
+            // carries the running ✓/× tally rather than an invented clock — at Q5 the
+            // player can see they're, say, 3 right / 1 wrong (MCG-165). Hidden until the
+            // first answer so Q1 opens clean.
+            if (correct + wrong > 0) {
+                ScoreTally(correct, wrong)
             }
         }
         Spacer(Modifier.height(12.dp))

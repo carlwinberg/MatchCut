@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -22,6 +24,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
@@ -81,6 +84,22 @@ fun HairlineRule(modifier: Modifier = Modifier, color: Color = MaterialTheme.mat
 @Composable
 fun Kicker(text: String, modifier: Modifier = Modifier, color: Color = MaterialTheme.matchCut.textSecondary) {
     Text(text.uppercase(), modifier = modifier, style = MaterialTheme.matchCutType.kicker, color = color)
+}
+
+/**
+ * The running right/wrong tally (MCG-165), so the score is never subtle: a celadon `✓ n`
+ * beside a receding `× n` in tabular figures — calm, never red. Worn by both the play
+ * header (mid-run standing) and the reveal (your standing the moment an answer lands).
+ */
+@Composable
+fun ScoreTally(correct: Int, wrong: Int, modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.matchCut
+    val type = MaterialTheme.matchCutType
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        Text("✓ $correct", style = type.figure, color = colors.correct)
+        Spacer(Modifier.width(14.dp))
+        Text("× $wrong", style = type.figure, color = colors.textRecede)
+    }
 }
 
 /** "Match Cut" — the periodical wordmark in Fraunces. */

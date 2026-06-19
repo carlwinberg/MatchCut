@@ -29,6 +29,12 @@ class PlayController(
         private set
     var streak by mutableStateOf(0)
         private set
+    // Running right/wrong tally so the score never hides (MCG-165). Updated as each
+    // question is answered; the play header and the reveal both read these.
+    var correct by mutableStateOf(0)
+        private set
+    var wrong by mutableStateOf(0)
+        private set
     var result by mutableStateOf<SessionResult?>(null)
         private set
 
@@ -39,13 +45,21 @@ class PlayController(
         val current = question
         val outcome = session.answer(optionId)
         streak = session.streak
+        correct = session.correct
+        wrong = session.answered - session.correct
         val correctText = current.options.first { it.id == outcome.correctOptionId }.text
+        val chosenText = current.options.first { it.id == outcome.chosenOptionId }.text
         reveal = Reveal(
             chosenOptionId = outcome.chosenOptionId,
             correctOptionId = outcome.correctOptionId,
             correctTitle = correctText,
+            // What the player actually picked — surfaced on a wrong reveal so being wrong
+            // registers against the right answer (MCG-165).
+            chosenTitle = chosenText,
             isCorrect = outcome.chosenOptionId == outcome.correctOptionId,
             streak = session.streak,
+            correctSoFar = correct,
+            wrongSoFar = wrong,
             explanation = current.explanation,
             source = current.source,
             // Type-only TMDB fact caption — decoration on the reveal, nothing depends on

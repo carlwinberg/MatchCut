@@ -1,5 +1,6 @@
 package com.swordstream.matchcut.ui
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -30,8 +31,13 @@ data class Reveal(
     val chosenOptionId: String,
     val correctOptionId: String,
     val correctTitle: String,
+    /** The option the player picked — shown on a wrong reveal so the miss registers (MCG-165). */
+    val chosenTitle: String,
     val isCorrect: Boolean,
     val streak: Int,
+    /** Running tally after this answer (MCG-165). */
+    val correctSoFar: Int,
+    val wrongSoFar: Int,
     val explanation: String,
     val source: String,
     val entityCaption: String?,
@@ -40,9 +46,11 @@ data class Reveal(
 /**
  * The reveal — *the lit page* (MCG-162), the emotional core of the brief. Page (Paper)
  * surface; the move here from the dark auditorium is the brand's own match cut (the
- * cross-dissolve is driven by [MatchCutApp]). Correctness is calm — a small celadon tick
- * and a caps `CORRECT · STREAK n`, or a quiet "Not this time"; never red. The authored
- * explanation reads as a magazine page: a Fraunces "Why it's …" headline, Newsreader
+ * cross-dissolve is driven by [MatchCutApp]). Correctness is calm but never ambiguous
+ * (MCG-165): a celadon tick + caps `CORRECT · STREAK n`, or an equally-weighted ink `×`
+ * + `INCORRECT` with the player's own pick named — definite, never red. A running
+ * ✓/× tally rides alongside so the score never hides. The authored explanation then
+ * reads as a magazine page: a Fraunces "Why it's …" headline, Newsreader
  * prose opening on a raised tungsten initial, then a hairline rule and a small-caps
  * source credit. Fully offline.
  */
@@ -53,17 +61,39 @@ fun RevealScreen(reveal: Reveal, onNext: () -> Unit) {
         val type = MaterialTheme.matchCutType
 
         Spacer(Modifier.height(20.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (reveal.isCorrect) {
-                Text("✓", style = type.figure, color = colors.correct)
-                Spacer(Modifier.width(10.dp))
-                val streakSuffix = if (reveal.streak > 1) "   ·   STREAK ${reveal.streak}" else ""
-                Text("CORRECT$streakSuffix", style = type.label, color = colors.correct)
-            } else {
-                Text("Not this time", style = type.label, color = colors.textRecede)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (reveal.isCorrect) {
+                    Text("✓", style = type.figure, color = colors.correct)
+                    Spacer(Modifier.width(10.dp))
+                    val streakSuffix = if (reveal.streak > 1) "   ·   STREAK ${reveal.streak}" else ""
+                    Text("CORRECT$streakSuffix", style = type.label, color = colors.correct)
+                } else {
+                    // Wrong has to land (MCG-165): a mark with the same weight as the tick
+                    // and a definite caps label — but in ink, never red, so it stays calm.
+                    Text("×", style = type.figure, color = colors.textSecondary)
+                    Spacer(Modifier.width(10.dp))
+                    Text("INCORRECT", style = type.label, color = colors.textSecondary)
+                }
             }
+            // The running tally rides the reveal too, so the score is in view the moment
+            // the answer registers (MCG-165).
+            ScoreTally(reveal.correctSoFar, reveal.wrongSoFar)
         }
         Spacer(Modifier.height(20.dp))
+
+        // On a miss, name what the player chose against the answer so the mistake is
+        // explicit before the "why" (MCG-165).
+        if (!reveal.isCorrect) {
+            Kicker("You said")
+            Spacer(Modifier.height(4.dp))
+            Text(reveal.chosenTitle, style = type.body, color = colors.textRecede)
+            Spacer(Modifier.height(20.dp))
+        }
 
         Text(
             "Why it's ${reveal.correctTitle}",

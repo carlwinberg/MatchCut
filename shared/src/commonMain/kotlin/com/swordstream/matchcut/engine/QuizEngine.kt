@@ -46,6 +46,10 @@ class QuizSession internal constructor(
     val total: Int get() = pack.questions.size
     val isFinished: Boolean get() = index >= total
     val streak: Int get() = currentStreak
+    /** How many questions have been answered so far (drives the running tally — MCG-165). */
+    val answered: Int get() = index
+    /** How many of the answered questions were right so far (MCG-165). */
+    val correct: Int get() = correctCount
 
     fun current(): PackQuestion {
         check(!isFinished) { "session finished" }

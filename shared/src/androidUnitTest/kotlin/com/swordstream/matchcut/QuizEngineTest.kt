@@ -66,4 +66,22 @@ class QuizEngineTest {
         assertEquals(1L, streak.best)
         assertEquals("2026-06-08", streak.last_played_date)
     }
+
+    @Test
+    fun running_counts_track_right_and_wrong_so_far() {
+        val db = freshDb()
+        var clock = 0L
+        val engine = QuizEngine(db, now = { clock += 1000; clock }, newSessionId = { "s1" })
+
+        val s = engine.start(pack())
+        assertEquals(0, s.answered) // nothing answered yet
+        assertEquals(0, s.correct)
+
+        s.answer("a") // q1 correct
+        assertEquals(1, s.answered); assertEquals(1, s.correct)
+        s.answer("a") // q2 wrong (correct is "b")
+        assertEquals(2, s.answered); assertEquals(1, s.correct) // 1 right, 1 wrong so far
+        s.answer("a") // q3 correct
+        assertEquals(3, s.answered); assertEquals(2, s.correct) // 2 right, 1 wrong
+    }
 }
