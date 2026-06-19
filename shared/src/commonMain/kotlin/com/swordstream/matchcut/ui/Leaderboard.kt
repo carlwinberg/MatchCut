@@ -103,12 +103,15 @@ fun LeaderboardScreen(
     provisional: Boolean,
     rows: List<LeaderboardRow>,
     onBack: () -> Unit,
+    chosenName: String? = null,
     onEditName: (currentName: String?) -> Unit = {},
 ) {
     EditorialScreen(MatchCutSurface.Auditorium) {
         val colors = MaterialTheme.matchCut
         val type = MaterialTheme.matchCutType
-        val myName = rows.firstOrNull { it.isYou }?.displayName
+        // The known/just-set name is the source of truth (MCG-164): it shows even before
+        // the player has a row in the standings; fall back to the row's name, then handle.
+        val myName = chosenName ?: rows.firstOrNull { it.isYou }?.displayName
 
         Spacer(Modifier.height(12.dp))
         Masthead(issueNumber = issueNumber, theme = theme, dateIso = dateIso)
@@ -137,7 +140,9 @@ fun LeaderboardScreen(
         HairlineRule()
 
         rows.forEach { row ->
-            RowItem(row, provisional)
+            // Prefer the known chosen name for the player's own row, so it matches the
+            // "Playing as …" line even when the server row's display_name lags (MCG-164).
+            RowItem(row, provisional, label = if (row.isYou) myName ?: row.label else row.label)
             HairlineRule()
         }
 
@@ -155,7 +160,7 @@ private fun windowLine(isOpen: Boolean, closesDate: String?): String = when {
 }
 
 @Composable
-private fun RowItem(row: LeaderboardRow, provisional: Boolean) {
+private fun RowItem(row: LeaderboardRow, provisional: Boolean, label: String = row.label) {
     val colors = MaterialTheme.matchCut
     val type = MaterialTheme.matchCutType
     Row(
@@ -174,7 +179,7 @@ private fun RowItem(row: LeaderboardRow, provisional: Boolean) {
             color = if (row.isYou) colors.spot else colors.textSecondary,
         )
         Column(modifier = Modifier.weight(1f)) {
-            Text(row.label, style = type.body, color = colors.textPrimary)
+            Text(label, style = type.body, color = colors.textPrimary)
             if (row.isYou) {
                 Spacer(Modifier.height(2.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {

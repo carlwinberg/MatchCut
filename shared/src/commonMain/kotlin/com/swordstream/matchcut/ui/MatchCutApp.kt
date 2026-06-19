@@ -72,6 +72,13 @@ fun MatchCutApp(
     // Best-effort once-per-launch hook (e.g. register the device pseudonym).
     LaunchedEffect(Unit) { onStart() }
 
+    // Surface the device's chosen leaderboard name as soon as we know it (MCG-164), so
+    // the standings show it even before a score row exists and across relaunches.
+    // Best-effort; stays null offline / before the server answers.
+    LaunchedEffect(nameGateway) {
+        (nameGateway.current() as? NameLookup.Known)?.name?.let { currentName = it }
+    }
+
     // Submit the finished run + reconcile provisional → confirmed (best-effort; stays
     // provisional offline / before MCG-10 wires a token).
     val result = c?.result
@@ -164,6 +171,7 @@ fun MatchCutApp(
                 provisional = provisional, // clears once the server confirms the score
                 rows = rows,
                 onBack = { screen = Screen.Home },
+                chosenName = currentName,
                 onEditName = { existing ->
                     currentName = existing; nameEditing = true; nameError = null; screen = Screen.Name
                 },
