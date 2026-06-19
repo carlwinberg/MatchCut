@@ -1,6 +1,8 @@
 package com.swordstream.matchcut
 
 import com.swordstream.matchcut.data.AppJson
+import com.swordstream.matchcut.data.NameLookup
+import com.swordstream.matchcut.data.NameUpdate
 import com.swordstream.matchcut.data.ScoreApiClient
 import com.swordstream.matchcut.data.ScoreSync
 import com.swordstream.matchcut.data.TokenProvider
@@ -70,6 +72,30 @@ class ScoreApiClientTest {
 
     private fun submission() =
         SessionResult("s", "p", 1, localScore = 2, total = 3, bestStreak = 1, answers = emptyList()).toSubmission()
+}
+
+/**
+ * MCG-83: a throwable escaping the engine must degrade to the best-effort fallback, never
+ * propagate. (The Android dispatcher-thread crash-guard is wired in Network.android.kt;
+ * here we lock in that the in-coroutine catch covers a thrown engine for every call.)
+ */
+class ScoreApiClientResilienceTest {
+
+    private fun throwingClient(): ScoreApiClient {
+        val engine = MockEngine { throw RuntimeException("engine blew up") }
+        return ScoreApiClient(HttpClient(engine), "https://api.test/", withToken)
+    }
+
+    @Test
+    fun every_best_effort_call_degrades_when_the_engine_throws() = runTest {
+        val api = throwingClient()
+        val submission = SessionResult("s", "p", 1, localScore = 2, total = 3, bestStreak = 1, answers = emptyList()).toSubmission()
+        assertEquals(false, api.register())
+        assertNull(api.submit(submission))
+        assertNull(api.leaderboard("p", 1))
+        assertEquals(NameLookup.Unavailable, api.myName())
+        assertEquals(NameUpdate.Unavailable, api.setName("Noir Hound"))
+    }
 }
 
 class ScoreSyncTest {
