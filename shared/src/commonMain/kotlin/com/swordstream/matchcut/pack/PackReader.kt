@@ -44,6 +44,14 @@ data class Pack(
 )
 
 /**
+ * A pack passed the sha256 integrity check (bytes match the manifest) but isn't
+ * well-formed content (MCG-75) — e.g. a question with zero or several correct options.
+ * Thrown at load time so a bad pack fails fast and visibly here, never deep inside the
+ * answer path mid-play.
+ */
+class MalformedPackException(message: String) : Exception(message)
+
+/**
  * Reads a prebuilt pack (the MCG-26 `pack_format`) from an already-opened SQLite
  * driver — read-only. Obtaining the driver for a downloaded pack file is platform
  * wiring (the file comes from FileSystemPackStore, MCG-34); the read logic here is
@@ -101,6 +109,20 @@ class PackReader(private val driver: SqlDriver) {
                 )
             }
             PackQuestion(q.id, q.type, q.difficulty, q.prompt, q.explanation, q.source, q.entity, options)
+        }
+
+        // Content well-formedness check (MCG-75). The on-device sha256 only proves the
+        // bytes match the manifest, not that each question has exactly one correct option;
+        // without this a corrupt/mis-built pack would throw deep in the answer path
+        // (correctOptionId's first { isCorrect }) and hard-crash the session mid-play.
+        // Fail fast at load instead, naming the offending question.
+        questions.forEach { q ->
+            val correct = q.options.count { it.isCorrect }
+            if (correct != 1) {
+                throw MalformedPackException(
+                    "question '${q.id}' has $correct correct options, expected exactly 1",
+                )
+            }
         }
 
         return Pack(
