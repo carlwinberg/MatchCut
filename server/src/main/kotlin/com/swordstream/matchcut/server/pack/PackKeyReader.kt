@@ -25,7 +25,12 @@ object PackKeyReader {
                     title = title,
                     correctOptionByQuestion = correct,
                     opensAt = LocalDate.parse(opens).atStartOfDay(ZoneOffset.UTC).toInstant(),
-                    closesAt = LocalDate.parse(closes).atStartOfDay(ZoneOffset.UTC).toInstant(),
+                    // The authored `closes` is the last *playable* day (the client shows
+                    // "closes today" and offers play all that day). The window is half-open
+                    // [opensAt, closesAt), so closesAt must be the START OF THE NEXT day to
+                    // include the whole closing day — otherwise a run submitted on the closing
+                    // day is rejected with 409 even though the client offered it (MCG-88).
+                    closesAt = LocalDate.parse(closes).plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant(),
                 )
             }
         } finally {

@@ -6,10 +6,12 @@ import java.time.Instant
  * The re-scorer's view of a built pack (MCG-57): the answer key + the authored
  * leaderboard window. Immutable per (packId, packVersion) — safe to cache.
  *
- * Window semantics: the authored dates are whole days (UTC). `opensAt` is the start
- * of the opens day; `closesAt` is the start of the closes day — so a weekly window
- * is `[opensAt, closesAt)` and abuts the next week with no overlap. The submission
- * endpoint (MCG-58) accepts a run iff `opensAt <= now < closesAt`.
+ * Window semantics: the authored dates are whole days (UTC), both inclusive and
+ * playable. `opensAt` is the start of the opens day; `closesAt` is the start of the day
+ * *after* the closes day — so the half-open window `[opensAt, closesAt)` covers the opens
+ * day through the **end of the closes day** (MCG-88: the client offers play all of the
+ * closing day, so the server must accept it). The submission endpoint (MCG-58) accepts a
+ * run iff `opensAt <= now < closesAt`.
  */
 data class PackKey(
     val packId: String,

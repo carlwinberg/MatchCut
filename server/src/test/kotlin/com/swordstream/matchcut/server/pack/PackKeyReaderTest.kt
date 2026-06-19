@@ -26,9 +26,11 @@ class PackKeyReaderTest {
         assertEquals(mapOf("q1" to "a"), key.correctOptionByQuestion)
         assertEquals(1, key.questionCount)
 
-        // Authored dates -> UTC day boundaries; window is [opens, closes).
+        // Authored dates -> UTC day boundaries; the window [opens, closes) covers the
+        // opens day through the END of the closes day, so closesAt is the next day's
+        // start (MCG-88: the authored 2026-06-12 closing day is fully playable).
         assertEquals(Instant.parse("2026-06-05T00:00:00Z"), key.opensAt)
-        assertEquals(Instant.parse("2026-06-12T00:00:00Z"), key.closesAt)
+        assertEquals(Instant.parse("2026-06-13T00:00:00Z"), key.closesAt)
     }
 
     @Test
@@ -43,9 +45,12 @@ class PackKeyReaderTest {
     @Test
     fun window_membership() {
         val key = PackKeyReader.read(fixtureBytes())
-        assertTrue(key.isOpenAt(Instant.parse("2026-06-05T00:00:00Z"))) // inclusive open
+        assertTrue(key.isOpenAt(Instant.parse("2026-06-05T00:00:00Z")))  // inclusive open
         assertTrue(key.isOpenAt(Instant.parse("2026-06-08T12:00:00Z")))
         assertFalse(key.isOpenAt(Instant.parse("2026-06-04T23:59:59Z"))) // before
-        assertFalse(key.isOpenAt(Instant.parse("2026-06-12T00:00:00Z"))) // exclusive close
+        // MCG-88: the whole closing day is open (was rejected at its 00:00 boundary).
+        assertTrue(key.isOpenAt(Instant.parse("2026-06-12T00:00:00Z")))  // start of closing day
+        assertTrue(key.isOpenAt(Instant.parse("2026-06-12T23:59:59Z")))  // end of closing day
+        assertFalse(key.isOpenAt(Instant.parse("2026-06-13T00:00:00Z"))) // day after → closed
     }
 }

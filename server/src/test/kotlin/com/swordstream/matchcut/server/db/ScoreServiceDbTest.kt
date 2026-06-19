@@ -22,6 +22,7 @@ import org.junit.Assume.assumeTrue
 class ScoreServiceDbTest {
 
     private val openNow = Instant.parse("2026-06-08T10:00:00Z")    // inside 2026-06-05..06-12
+    private val closingDay = Instant.parse("2026-06-12T12:00:00Z") // the authored closing day (MCG-88)
     private val afterClose = Instant.parse("2026-07-01T00:00:00Z") // after the window
 
     private var server: HttpServer? = null
@@ -72,6 +73,17 @@ class ScoreServiceDbTest {
         // Alice's row carries the server score + timing.
         assertEquals(1, count("SELECT server_score FROM submission WHERE handle='alice'"))
         assertEquals(1000, count("SELECT total_elapsed_ms FROM leaderboard_entry WHERE handle='alice'"))
+    }
+
+    @Test
+    fun accepts_a_run_on_the_closing_day() {
+        // MCG-88: the client offers play all of the closing day; a submit then must score,
+        // not 409. Before the fix this was rejected at the closing day's 00:00 boundary.
+        assumeTrue(DbTestSupport.available)
+        val svc = service()
+        val outcome = svc.submit("alice", sub("a", 1000), closingDay)
+        assertEquals(ScoreOutcome.Scored::class, outcome::class)
+        assertEquals(1, count("SELECT count(*) FROM leaderboard_entry WHERE handle='alice'"))
     }
 
     @Test
