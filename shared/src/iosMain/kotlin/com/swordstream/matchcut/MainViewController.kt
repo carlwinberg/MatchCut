@@ -11,6 +11,7 @@ import com.swordstream.matchcut.ui.PlayController
 import com.swordstream.matchcut.ui.homeInfoFor
 import platform.Foundation.NSDate
 import platform.Foundation.NSDateFormatter
+import platform.Foundation.NSLocale
 import platform.Foundation.NSTimeZone
 import platform.Foundation.NSUUID
 import platform.Foundation.timeIntervalSince1970
@@ -46,6 +47,11 @@ private fun todayIso(): String {
     // UTC, so "today" must be the UTC date — not the device-local one (MCG-71).
     val formatter = NSDateFormatter().apply {
         dateFormat = "yyyy-MM-dd"
+        // Pin to the POSIX (Gregorian) locale: with the device's default locale a
+        // non-Gregorian calendar (e.g. Buddhist on a Thai device) renders `yyyy` as the
+        // era year — 2569, not 2026 — producing a wrong ISO date that breaks the cadence
+        // window and the server's date check. (Apple's guidance for fixed-format dates.)
+        locale = NSLocale(localeIdentifier = "en_US_POSIX")
         timeZone = NSTimeZone.timeZoneForSecondsFromGMT(0)
     }
     return formatter.stringFromDate(NSDate())
