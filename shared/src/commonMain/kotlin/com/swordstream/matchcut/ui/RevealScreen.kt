@@ -1,6 +1,8 @@
 package com.swordstream.matchcut.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -173,11 +175,20 @@ fun RevealScreen(reveal: Reveal, onNext: () -> Unit) {
                         .padding(horizontal = 24.dp)
                         .padding(top = 22.dp, bottom = 26.dp),
                 ) {
-                    Text("Why it's ${reveal.correctTitle}", style = t.revealHeadline, color = c.textPrimary)
-                    Spacer(Modifier.height(14.dp))
-                    Text(raisedInitial(reveal.explanation.trim()), style = t.body, color = c.textPrimary)
-
-                    Spacer(Modifier.weight(1f))
+                    // Headline + prose scroll when long; the footer below stays pinned so
+                    // "Next" is always reachable (MCG-180). Short reveals keep the old look:
+                    // the weighted area fills the gap and the footer sits at the foot.
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                            .verticalScroll(rememberScrollState()),
+                    ) {
+                        Text("Why it's ${reveal.correctTitle}", style = t.revealHeadline, color = c.textPrimary)
+                        Spacer(Modifier.height(14.dp))
+                        Text(raisedInitial(reveal.explanation.trim()), style = t.body, color = c.textPrimary)
+                        Spacer(Modifier.height(20.dp))
+                    }
 
                     HairlineRule()
                     Spacer(Modifier.height(12.dp))
