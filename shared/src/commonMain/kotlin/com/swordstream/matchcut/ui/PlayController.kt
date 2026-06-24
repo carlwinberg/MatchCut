@@ -21,6 +21,10 @@ class PlayController(
     private val session = engine.start(pack)
     private var index = 0
 
+    // Issue meta echoed on the reveal verdict plate (MCG-162), derived once from the pack.
+    private val issueNumber = issueNumberFromPackId(pack.id)
+    private val theme = pack.theme
+
     val total: Int = session.total
 
     var question by mutableStateOf(session.current())
@@ -58,13 +62,16 @@ class PlayController(
             chosenTitle = chosenText,
             isCorrect = outcome.chosenOptionId == outcome.correctOptionId,
             streak = session.streak,
-            correctSoFar = correct,
-            wrongSoFar = wrong,
             explanation = current.explanation,
             source = current.source,
             // Type-only TMDB fact caption — decoration on the reveal, nothing depends on
             // it (the no-media-surface invariant holds).
             entityCaption = current.entity?.let { "${it.title} · ${it.year}" },
+            // The just-answered question is the current sprocket cell (1-based).
+            questionIndex = index + 1,
+            questionCount = session.total,
+            issueNumber = issueNumber,
+            theme = theme,
         )
     }
 

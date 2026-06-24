@@ -156,6 +156,28 @@ fun SprocketStrip(count: Int = 8, modifier: Modifier = Modifier) {
 }
 
 /**
+ * The sprocket motif as a **progress bar** (MCG-162 reveal): one full-width perforation
+ * per question in the issue. Cells left of [current] are completed (`textSecondary`), the
+ * just-answered [current] cell is the vermilion `spot` — a positional "you are here", not
+ * a correctness colour, so it is identical on correct and incorrect reveals — and cells to
+ * its right are upcoming (`rule`).
+ */
+@Composable
+fun SprocketProgress(current: Int, count: Int, modifier: Modifier = Modifier) {
+    val c = MaterialTheme.matchCut
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        repeat(count) { i ->
+            val color = when {
+                i < current -> c.textSecondary
+                i == current -> c.spot
+                else -> c.rule
+            }
+            Box(Modifier.weight(1f).height(9.dp).clip(RoundedCornerShape(2.dp)).background(color))
+        }
+    }
+}
+
+/**
  * The running masthead used by the Auditorium surfaces (home + standings): the
  * wordmark with the vermilion **splice** filling the width to its right, an optional
  * **sprocket strip** (home), then the issue line — `NO. 23 · FILM-NOIR · 5 JUN` — in
