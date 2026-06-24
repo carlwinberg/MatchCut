@@ -74,7 +74,7 @@ fun HomeScreen(info: HomeInfo, onPlay: () -> Unit, onLeaderboard: () -> Unit) {
     EditorialScreen(MatchCutSurface.Auditorium) {
         val colors = MaterialTheme.matchCut
         Spacer(Modifier.height(12.dp))
-        Masthead(issueNumber = info.issueNumber, theme = info.theme, dateIso = info.releaseDate)
+        Masthead(issueNumber = info.issueNumber, theme = info.theme, dateIso = info.releaseDate, showSprocket = true)
         Spacer(Modifier.height(44.dp))
 
         if (info.title == null) {

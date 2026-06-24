@@ -1,9 +1,11 @@
 package com.swordstream.matchcut.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -15,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -27,13 +30,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.swordstream.matchcut.ui.theme.MatchCutSurface
 import com.swordstream.matchcut.ui.theme.MatchCutTheme
@@ -109,9 +115,51 @@ fun Wordmark(modifier: Modifier = Modifier, color: Color = MaterialTheme.matchCu
 }
 
 /**
+ * The brand **splice** — a vermilion bar sheared ~ -26°, the signature cut that runs
+ * through the wordmark. Replaces the plain hairline beside the masthead wordmark. Drawn
+ * as a parallelogram so the cut reads as a film splice, not a flat rule.
+ */
+@Composable
+fun SpliceRule(modifier: Modifier = Modifier, thickness: Dp = 3.dp) {
+    val spot = MaterialTheme.matchCut.spot
+    Canvas(modifier.height(thickness * 4)) { // a little height for the shear
+        val t = thickness.toPx()
+        val skew = size.height // shear offset = full height ≈ -26°
+        val path = Path().apply {
+            moveTo(skew, size.height / 2 - t / 2)
+            lineTo(size.width, size.height / 2 - t / 2)
+            lineTo(size.width - skew, size.height / 2 + t / 2)
+            lineTo(0f, size.height / 2 + t / 2)
+            close()
+        }
+        drawPath(path, spot)
+    }
+}
+
+/**
+ * The **sprocket strip** — a row of film perforations that carries the issue meta on
+ * Home. The first cell is the vermilion [spot]; the rest are the surface rule colour.
+ */
+@Composable
+fun SprocketStrip(count: Int = 8, modifier: Modifier = Modifier) {
+    val c = MaterialTheme.matchCut
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        repeat(count) { i ->
+            Box(
+                Modifier
+                    .size(8.dp, 10.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(if (i == 0) c.spot else c.rule),
+            )
+        }
+    }
+}
+
+/**
  * The running masthead used by the Auditorium surfaces (home + standings): the
- * wordmark, a thin tungsten rule, then the issue line — `NO. 23 · FILM-NOIR · 5 JUN`
- * — in letterspaced Inter caps with the issue number picked out in tungsten.
+ * wordmark with the vermilion **splice** filling the width to its right, an optional
+ * **sprocket strip** (home), then the issue line — `NO. 23 · FILM-NOIR · 5 JUN` — in
+ * letterspaced Inter caps with the issue number picked out in vermilion.
  */
 @Composable
 fun Masthead(
@@ -119,16 +167,21 @@ fun Masthead(
     theme: String?,
     dateIso: String?,
     modifier: Modifier = Modifier,
+    showSprocket: Boolean = false,
 ) {
-    val colors = MaterialTheme.matchCut
-    Box(modifier) {
-        androidx.compose.foundation.layout.Column {
+    Column(modifier) {
+        Row(verticalAlignment = Alignment.Bottom) {
             Wordmark()
-            Spacer(Modifier.height(10.dp))
-            HairlineRule(color = colors.spot)
-            Spacer(Modifier.height(8.dp))
-            Text(issueLine(issueNumber, theme, dateIso), style = MaterialTheme.matchCutType.label)
+            Spacer(Modifier.width(14.dp))
+            // The splice fills the width to the wordmark's right, settled near its baseline.
+            SpliceRule(Modifier.weight(1f).padding(bottom = 8.dp))
         }
+        if (showSprocket) {
+            Spacer(Modifier.height(12.dp))
+            SprocketStrip()
+        }
+        Spacer(Modifier.height(12.dp))
+        Text(issueLine(issueNumber, theme, dateIso), style = MaterialTheme.matchCutType.label)
     }
 }
 

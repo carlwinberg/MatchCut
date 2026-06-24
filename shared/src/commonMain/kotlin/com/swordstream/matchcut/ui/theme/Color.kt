@@ -4,56 +4,54 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 
 /**
- * "Tungsten & Paper" colour tokens (MCG-158 / MCG-159).
+ * "Splice" colour tokens (MCG-166 — refresh of the MCG-158 / MCG-159 "Tungsten & Paper" set).
  *
  * Two surfaces, and the move between them is a literal *match cut*:
  *  - the **Auditorium** — warm projection-booth dark; you answer in the dark.
  *  - the **Page** — warm magazine stock; the authored "why" you read once the lights
  *    come up.
  *
- * A single spot ink — tungsten/brass — carries the live-week marker, links, focus and
- * the issue number, used sparingly like a periodical's second colour, never a flood
- * fill. Correctness is a calm celadon (a sage, not a green light); wrong/unselected
- * recede to ash — never red.
+ * A single spot ink — now an **electric vermilion** — carries the live-week marker, links,
+ * focus, the issue number and the brand "splice" cut, used sparingly like a periodical's
+ * second colour, never a flood fill (the one solid plate per screen is the primary CTA).
+ * Correctness stays a calm sage (a sage, not a green light); wrong/unselected recede to ash
+ * — never red. The token field names keep their `Tungsten*` heritage; only the values moved.
  *
- * Values are the warmth-pass-locked set from MCG-158: the ground reads *lamplit*, not
- * black. Nothing here is referenced by hex outside this file — components read the
- * semantic [MatchCutColors] only.
+ * The ground reads *lamplit*, not black. Nothing here is referenced by hex outside this file
+ * — components read the semantic [MatchCutColors] only.
  */
 internal object Tokens {
     // Auditorium ground — lamplit espresso, not neutral black.
-    val Ink = Color(0xFF1E1812)
-    val InkRaised = Color(0xFF2A2118)
-    val InkRule = Color(0xFF3C2F20)
+    val Ink = Color(0xFF161310)
+    val InkRaised = Color(0xFF242019)
+    val InkRule = Color(0xFF383229)
 
-    // Page ground — warm magazine stock (unchanged through the warmth pass).
-    val Paper = Color(0xFFF3EDE1)
-    val PaperRaised = Color(0xFFECE4D4)
-    val PaperRule = Color(0xFFD8CFBC)
+    // Page ground — warm magazine stock.
+    val Paper = Color(0xFFF1ECE2)
+    val PaperRaised = Color(0xFFE9E1D2)
+    val PaperRule = Color(0xFFD6CDBE)
 
-    // Spot ink. Tungsten is the canonical brass; on the dark auditorium it sings.
-    val Tungsten = Color(0xFFC49A4A)
-    val TungstenLight = Color(0xFFD6A24E) // brighter brass — issue number, returning line
+    // Spot ink. Electric vermilion; on the dark auditorium it sings.
+    val Tungsten = Color(0xFFF0512E)
+    val TungstenLight = Color(0xFFFF6A45) // brighter vermilion — issue number, returning line
 
-    // On the cream Page the same brass at full value is too light to read (it clears
-    // neither AA nor AA-large on Paper), so the page spot is the brand brass deepened
-    // to stay legible for the drop cap and small-caps credit accents. Flagging, not
-    // silently diverging (page 33128450 wins): raise if the deepened paper brass reads
-    // wrong against the masthead treatment.
-    val TungstenOnPaper = Color(0xFF8A6A23)
-    val TungstenOnPaperLight = Color(0xFFA6802F)
+    // On the cream Page the full-value vermilion is deepened so it clears AA-large on
+    // Paper for the reveal drop cap, the "Next" outline and small-caps credit accents —
+    // more latitude than the old brass had, but still a *spot*, never a flood fill.
+    val TungstenOnPaper = Color(0xFFC63E20)
+    val TungstenOnPaperLight = Color(0xFFD44E2E)
 
     // Calm correctness — a sage, never a buzzer green. Deepened on Paper for contrast.
-    val Celadon = Color(0xFF7E9B7A)
-    val CeladonOnPaper = Color(0xFF54724E)
+    val Celadon = Color(0xFF86A06B)
+    val CeladonOnPaper = Color(0xFF4E6B3E)
 
     // Text on Ink.
-    val OnInk = Color(0xFFF4EEE2)
-    val OnInkSecondary = Color(0xFFD2C7B0) // parchment
-    val Ash = Color(0xFF9A8E78) // wrong / unselected recede on Ink
+    val OnInk = Color(0xFFF2ECE0)
+    val OnInkSecondary = Color(0xFFC9C0AF) // parchment
+    val Ash = Color(0xFF8A8273) // wrong / unselected recede on Ink
 
     // Text on Paper.
-    val OnPaper = Color(0xFF241D15)
+    val OnPaper = Color(0xFF1A1714)
     val OnPaperSecondary = Color(0xFF5C5446)
     val AshOnPaper = Color(0xFF8C8270) // wrong / unselected recede on Paper
 }
