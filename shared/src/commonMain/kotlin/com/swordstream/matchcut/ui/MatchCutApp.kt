@@ -95,6 +95,12 @@ fun MatchCutApp(
         value = if (screen == Screen.Board) board.standings(handle, scoreToShow) else emptyList()
     }
 
+    // One ranked run per weekly pack (MCG-45). The launch-time [home] predates this
+    // session's run, so once it's finished its gate is stale: lock Home to the
+    // already-played state rather than re-offering "Begin", so the pack can't be replayed
+    // (e.g. via "Back to play" from the standings). The DB gate already covers relaunches.
+    val homeInfo = c?.result?.let { home.copy(alreadyPlayedScore = it.localScore, canPlay = false) } ?: home
+
     Box(modifier = Modifier.fillMaxSize()) {
         when {
             // The brand's own match cut: cross-dissolve between the dark auditorium
@@ -178,7 +184,7 @@ fun MatchCutApp(
             )
 
             else -> HomeScreen(
-                info = home,
+                info = homeInfo,
                 onPlay = { controller = startSession(); screen = Screen.Play },
                 onLeaderboard = { screen = Screen.Board },
             )
