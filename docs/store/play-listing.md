@@ -67,7 +67,7 @@ Pull up a seat. The lights are going down.
 | Asset | Spec | Status |
 |---|---|---|
 | App icon | 512×512 PNG | ✅ `docs/store/playstore-icon-512.png` |
-| Feature graphic | 1024×500 PNG/JPG | ☐ TODO — Splice masthead/wordmark on vermilion |
+| Feature graphic | 1024×500 PNG/JPG | ✅ `docs/store/feature-graphic.png` (Splice wordmark + tagline, 24-bit, no alpha) |
 | Phone screenshots | ≥2 | ✅ `docs/store/screenshots/01–04` (captured from the release build) |
 | 7"/10" tablet shots | optional | ☐ skip for Android-first v1 |
 
