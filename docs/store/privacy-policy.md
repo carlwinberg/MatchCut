@@ -4,15 +4,14 @@
 > Hetzner box at `/var/www/matchcut/privacy/index.html`; the landing site has no repo, so
 > this markdown is the source of record). Homepage footer links to it.
 >
-> Live values resolved from the bracketed placeholders below: publisher **Swordstream**
-> (Ireland), contact **privacy@matchcutgame.app**, effective **2026-06-26**.
+> Live values: publisher **Winberg Consulting Ltd** (Ireland), contact
+> **privacy@matchcutgame.app**, effective **2026-06-26**.
 > ⚠️ **Confirm the `privacy@matchcutgame.app` mailbox routes** (or swap the real monitored
-> address on the server + here), and the registered legal-entity name if "Swordstream"
-> isn't exact.
+> address on the server + here).
 
 **Effective date: 2026-06-26**
 
-Match Cut ("the app", "we", "us") is a weekly film quiz published by **Swordstream**.
+Match Cut ("the app", "we", "us") is a weekly film quiz published by **Winberg Consulting Ltd**.
 This policy explains what the app collects, why, and your rights. We've kept it short
 because the app collects very little.
 
@@ -89,4 +88,4 @@ where the change is significant — note it in the app or store listing.
 ## Contact
 
 Questions or requests: **privacy@matchcutgame.app**
-Publisher: **Swordstream**, Ireland.
+Publisher: **Winberg Consulting Ltd**, Ireland.
