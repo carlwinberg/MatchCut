@@ -66,6 +66,25 @@ $ANDROID_HOME/build-tools/<ver>/apksigner verify --print-certs \
 > test. Smoke-test the **release** build's networked paths after any dependency or
 > rule change.
 
+> Signature-scheme note: the release APK verifies under **APK Signature Scheme v2
+> only** (apksigner reports v1/v3 = false). That's expected and fine — v2 covers
+> every device at our `minSdk 24`; v1 (JAR) signing is only needed below API 24.
+> With Play App Signing, Google re-signs the delivered APKs regardless.
+
+## First build verified (MCG-172, 2026-06-26)
+
+The release pipeline was exercised end to end on `versionCode 1` / `versionName
+1.0.0`:
+
+- `bundleRelease` + `assembleRelease` succeeded with R8 minify + resource shrink,
+  no `debuggable` flag.
+- AAB (`androidApp-release.aab`, ~3.7 MB) — `jarsigner -verify` → `jar verified`,
+  signer `CN=Match Cut, O=swordstream, C=IE`.
+- APK (`androidApp-release.apk`, ~1.9 MB) — `apksigner verify` → v2 scheme, signer
+  SHA-256 `483d56e6…91231b`, matching the MCG-171 upload key.
+
+So the AAB is ready to upload to a Play track once the Play app entry exists.
+
 ## Per-release checklist
 
 1. Bump `versionCode` (+1) and `versionName` in `androidApp/build.gradle.kts`.
