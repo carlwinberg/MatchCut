@@ -60,7 +60,7 @@ Pull up a seat. The lights are going down.
 | Tags | film, movies, cinema, quiz, trivia, weekly |
 | Contact email | _(owner — a monitored support address)_ |
 | Website | https://matchcutgame.app |
-| Privacy policy URL | https://matchcutgame.app/privacy _(confirm the page is live before submitting)_ |
+| Privacy policy URL | https://matchcutgame.app/privacy — draft at [`privacy-policy.md`](privacy-policy.md); _confirm the page is live before submitting_ |
 
 ## Graphic assets
 
@@ -68,10 +68,27 @@ Pull up a seat. The lights are going down.
 |---|---|---|
 | App icon | 512×512 PNG | ✅ `docs/store/playstore-icon-512.png` |
 | Feature graphic | 1024×500 PNG/JPG | ☐ TODO — Splice masthead/wordmark on vermilion |
-| Phone screenshots | ≥2 (min 320px, 16:9 or 9:16) | ☐ TODO — capture real screens (below) |
+| Phone screenshots | ≥2 | ✅ `docs/store/screenshots/01–04` (captured from the release build) |
 | 7"/10" tablet shots | optional | ☐ skip for Android-first v1 |
 
-Screenshots to capture from the **release** build (real screens, not mockups):
+Screenshots in `docs/store/screenshots/` — captured from the MCG-166 (Splice vermilion)
+release build on a 1080×2400 phone emulator:
+
+1. `01-home.png` — the "This Week" periodical masthead (wordmark + vermilion splice bar,
+   issue line "NO. 26 · SCREEN-ADAPTATIONS", "Begin this week").
+2. `02-play.png` — a question mid-run (`Q1 / 10`), lettered text options, an answer
+   selected.
+3. `03-reveal.png` — the "lit page": green `CORRECT` verdict plate cutting to the paper
+   `Why it's …` page with the authored explanation + source.
+4. `04-standings.png` — the weekly leaderboard (handle + rank, "Set name").
+
+> **Ratio note:** these are 1080×2400 (20:9). Play's max screenshot ratio is 2:1, so if
+> the Console rejects them, crop the status/navigation bars to 1080×2160. The captures
+> are from the **unmerged MCG-166 branch** — once that design merges to `main`, the
+> shipping build matches these shots (the current `main`/MCG-172 AAB is the older
+> tungsten UI).
+
+Original capture intent (for re-shoots):
 
 1. **Home** — the "This Week" periodical masthead (wordmark, issue line, Begin).
 2. **Play** — a question mid-run (`Q3 / 10`), text-only options.
