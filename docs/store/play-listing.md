@@ -80,7 +80,9 @@ release build on a 1080×2400 phone emulator:
    selected.
 3. `03-reveal.png` — the "lit page": green `CORRECT` verdict plate cutting to the paper
    `Why it's …` page with the authored explanation + source.
-4. `04-standings.png` — the weekly leaderboard (handle + rank, "Set name").
+4. `04-standings.png` — the weekly leaderboard: ranked players with scores, the
+   player's own row highlighted (vermilion rule + "YOU"). Uses representative sample
+   player names for the store shot, not live user data.
 
 > **Ratio note:** these are 1080×2400 (20:9). Play's max screenshot ratio is 2:1, so if
 > the Console rejects them, crop the status/navigation bars to 1080×2160. The captures
