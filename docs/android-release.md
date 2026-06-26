@@ -85,6 +85,26 @@ The release pipeline was exercised end to end on `versionCode 1` / `versionName
 
 So the AAB is ready to upload to a Play track once the Play app entry exists.
 
+## Developer verification (MCG-175)
+
+Google is extending **developer verification** beyond Play to cover sideloaded apps on
+certified Android devices. Status for Match Cut:
+
+- **Org developer is verified** and **package `com.swordstream.matchcut` is registered**
+  in the Play Console — both distribution paths are covered ahead of enforcement.
+- Play auto-registers apps from already-verified Play Console developers (the Play path
+  needs nothing extra). The same package registration is what the rule keys on for the
+  **direct-APK / sideload** path, so a sideloaded build from this identity installs on
+  certified devices too.
+- Enforcement timeline: **September 2026** in Brazil, Indonesia, Singapore, Thailand;
+  **2027+** global (Ireland/EU is not in the first wave). We're verified + registered
+  regardless of region.
+- Escape hatches (not needed here): an "advanced flow" lets power users install
+  unverified apps after a one-time risk acknowledgement; ADB installs are unaffected.
+
+See Google's [developer-verification](https://developer.android.com/developer-verification)
+page for the authoritative, evolving details.
+
 ## Per-release checklist
 
 1. Bump `versionCode` (+1) and `versionName` in `androidApp/build.gradle.kts`.
