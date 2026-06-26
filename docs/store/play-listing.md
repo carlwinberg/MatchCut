@@ -60,7 +60,7 @@ Pull up a seat. The lights are going down.
 | Tags | film, movies, cinema, quiz, trivia, weekly |
 | Contact email | _(owner — a monitored support address)_ |
 | Website | https://matchcutgame.app |
-| Privacy policy URL | https://matchcutgame.app/privacy — draft at [`privacy-policy.md`](privacy-policy.md); _confirm the page is live before submitting_ |
+| Privacy policy URL | https://matchcutgame.app/privacy — ✅ **live** (deployed 2026-06-26; source [`privacy-policy.md`](privacy-policy.md)) |
 
 ## Graphic assets
 

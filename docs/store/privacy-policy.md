@@ -1,15 +1,18 @@
 # Match Cut — Privacy Policy
 
-> Draft for `matchcutgame.app/privacy` (MCG-174). Plain-text source; port to the
-> landing site. Confirm the **bracketed** placeholders before publishing — the Play
-> Console Data safety form and the listing both link to the live page.
+> **DEPLOYED 2026-06-26** — live at https://matchcutgame.app/privacy (styled HTML on the
+> Hetzner box at `/var/www/matchcut/privacy/index.html`; the landing site has no repo, so
+> this markdown is the source of record). Homepage footer links to it.
 >
-> Placeholders: `[LEGAL ENTITY]` (e.g. the registered swordstream company name),
-> `[CONTACT EMAIL]` (a monitored address), `[EFFECTIVE DATE]`.
+> Live values resolved from the bracketed placeholders below: publisher **Swordstream**
+> (Ireland), contact **privacy@matchcutgame.app**, effective **2026-06-26**.
+> ⚠️ **Confirm the `privacy@matchcutgame.app` mailbox routes** (or swap the real monitored
+> address on the server + here), and the registered legal-entity name if "Swordstream"
+> isn't exact.
 
-**Effective date: [EFFECTIVE DATE]**
+**Effective date: 2026-06-26**
 
-Match Cut ("the app", "we", "us") is a weekly film quiz published by **[LEGAL ENTITY]**.
+Match Cut ("the app", "we", "us") is a weekly film quiz published by **Swordstream**.
 This policy explains what the app collects, why, and your rights. We've kept it short
 because the app collects very little.
 
@@ -61,7 +64,7 @@ Because there's no login, your data is tied to your **device play key**.
 - **Change your display name** at any time in the app.
 - **Delete the app** to stop any further collection from that device.
 - Under the GDPR you can request **access, correction, or deletion** of the data
-  associated with your device key. Email **[CONTACT EMAIL]** — to identify your records
+  associated with your device key. Email **privacy@matchcutgame.app** — to identify your records
   we may ask for the display name and approximate timeframe you played, or for a value
   the app can show you to confirm the device key. You also have the right to lodge a
   complaint with the Irish Data Protection Commission (or your local supervisory
@@ -71,7 +74,7 @@ Because there's no login, your data is tied to your **device play key**.
 
 Match Cut is a general-audience film quiz and is not directed at children under 13. We
 don't knowingly collect data from children under 13. If you believe a child has provided
-a display name we should remove, contact us at **[CONTACT EMAIL]**.
+a display name we should remove, contact us at **privacy@matchcutgame.app**.
 
 ## Security
 
@@ -85,5 +88,5 @@ where the change is significant — note it in the app or store listing.
 
 ## Contact
 
-Questions or requests: **[CONTACT EMAIL]**
-Publisher: **[LEGAL ENTITY]**, Ireland.
+Questions or requests: **privacy@matchcutgame.app**
+Publisher: **Swordstream**, Ireland.
