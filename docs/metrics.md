@@ -54,16 +54,26 @@ ORDER BY p.opens_at;
 
 **Week-over-week retention** — share of week N players who also played week N+1.
 
+A "week" is a `pack_id`. A pack can be re-published as a later `pack_version`, so we
+collapse to the canonical (latest) version per `pack_id` before numbering — otherwise
+v1→v2 of the same pack would register as a bogus, near-100% retention step (MCG-186). A
+handle is active that week if it submitted against *any* version of the pack. The
+`pack_id` tie-break makes the numbering deterministic when two packs share `opens_at`.
+
 ```sql
 WITH ordered AS (
-    SELECT pack_id, pack_version, title,
-           row_number() OVER (ORDER BY opens_at) AS wk
-    FROM pack
+    SELECT pack_id, title,
+           row_number() OVER (ORDER BY opens_at, pack_id) AS wk
+    FROM (
+        SELECT DISTINCT ON (pack_id) pack_id, title, opens_at
+        FROM pack
+        ORDER BY pack_id, pack_version DESC
+    ) canonical
 ),
 played AS (
     SELECT DISTINCT o.wk, s.handle
     FROM submission s
-    JOIN ordered o ON o.pack_id = s.pack_id AND o.pack_version = s.pack_version
+    JOIN ordered o ON o.pack_id = s.pack_id
 )
 SELECT a.pack_id AS from_pack, b.pack_id AS to_pack,
        count(DISTINCT pa.handle)                                        AS base,

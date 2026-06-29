@@ -62,19 +62,28 @@ class MetricsRepository(private val dataSource: DataSource) : MetricsReader {
             }
         }
 
-        // Retention: number consecutive packs by opens_at, then for each adjacent pair
-        // count the base players (week N) and how many also played week N+1.
+        // Retention is week-over-week, where a "week" is a pack_id. A pack can be
+        // re-published as a new pack_version (PK is (pack_id, pack_version)), so we first
+        // collapse to one row per pack_id — the canonical latest version — before
+        // numbering; otherwise v1→v2 of the same pack would show up as a bogus, near-100%
+        // retention step (MCG-186). A handle counts as active that week if it submitted
+        // against ANY version of the pack. The pack_id tie-break keeps the numbering
+        // deterministic when two packs share an opens_at.
         val retention = c.prepareStatement(
             """
             WITH ordered AS (
-                SELECT pack_id, pack_version, title,
-                       row_number() OVER (ORDER BY opens_at) AS wk
-                FROM pack
+                SELECT pack_id, title,
+                       row_number() OVER (ORDER BY opens_at, pack_id) AS wk
+                FROM (
+                    SELECT DISTINCT ON (pack_id) pack_id, title, opens_at
+                    FROM pack
+                    ORDER BY pack_id, pack_version DESC
+                ) canonical
             ),
             played AS (
                 SELECT DISTINCT o.wk, s.handle
                 FROM submission s
-                JOIN ordered o ON o.pack_id = s.pack_id AND o.pack_version = s.pack_version
+                JOIN ordered o ON o.pack_id = s.pack_id
             )
             SELECT a.pack_id AS from_id, a.title AS from_title, b.pack_id AS to_id,
                    count(DISTINCT pa.handle) AS base,

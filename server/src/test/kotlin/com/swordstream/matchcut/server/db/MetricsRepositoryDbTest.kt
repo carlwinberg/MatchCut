@@ -77,4 +77,47 @@ class MetricsRepositoryDbTest {
         assertEquals(2, step.retained)
         assertEquals(66.7, step.retentionPct, 0.05)
     }
+
+    /**
+     * Regression for MCG-186: when a pack is re-published as a new version, the two
+     * versions must collapse into a single week, not show up as a bogus v1→v2 retention
+     * step. w1 exists as v1 and v2; the only real step is w1→w2.
+     */
+    @Test
+    fun retention_collapses_republished_pack_versions() {
+        assumeTrue(DbTestSupport.available)
+        val dbUrl = DbTestSupport.freshDatabase("mcg_metrics_republish")
+        Migrations.migrate(dbUrl, DbTestSupport.user, DbTestSupport.password)
+        ds = DbTestSupport.dataSource(dbUrl)
+        ds!!.connection.use { c ->
+            fun pack(packId: String, version: Int, opens: Instant) =
+                c.prepareStatement(
+                    "INSERT INTO pack (pack_id, pack_version, title, opens_at, closes_at) VALUES (?,?,?,?,?)",
+                ).use { ps ->
+                    ps.setString(1, packId); ps.setInt(2, version); ps.setString(3, packId)
+                    ps.setTimestamp(4, Timestamp.from(opens)); ps.setTimestamp(5, Timestamp.from(opens.plusSeconds(86400)))
+                    ps.executeUpdate()
+                }
+            fun play(handle: String, packId: String, version: Int) =
+                c.prepareStatement(
+                    "INSERT INTO submission (handle, pack_id, pack_version, answers, server_score) VALUES (?,?,?,'[]'::jsonb,1)",
+                ).use { ps -> ps.setString(1, handle); ps.setString(2, packId); ps.setInt(3, version); ps.executeUpdate() }
+
+            // w1 published, then re-published 5 min later as v2; w2 is the following week.
+            pack("w1", 1, w1Open); pack("w1", 2, w1Open.plusSeconds(300)); pack("w2", 1, w2Open)
+            // w1 active across both versions = {alice, bob, carol}; w2 = {alice, bob}.
+            play("alice", "w1", 1); play("bob", "w1", 1); play("carol", "w1", 1)
+            play("alice", "w1", 2) // alice re-played the corrected pack
+            play("alice", "w2", 1); play("bob", "w2", 1)
+        }
+
+        val report = MetricsRepository(ds!!).report()
+
+        // Exactly one real step — w1→w2 — with no spurious w1 v1→v2 pairing.
+        assertEquals(listOf("w1" to "w2"), report.retention.map { it.fromPackId to it.toPackId })
+        val step = report.retention.single()
+        assertEquals(3, step.base)
+        assertEquals(2, step.retained)
+        assertEquals(66.7, step.retentionPct, 0.05)
+    }
 }
