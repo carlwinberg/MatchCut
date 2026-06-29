@@ -1,0 +1,82 @@
+# Engagement metrics
+
+Privacy-clean product metrics derived from the score backend's own tables (epic
+MCG-182, first slice MCG-183). No third-party analytics SDK; every figure is an
+aggregate over `submission` / `identity` / `pack`, so no per-user data leaves the DB.
+
+This is the "middle of the funnel" the Play Console can't see — who actually plays each
+week and whether they come back. Play remains the source for store, subscription, and
+crash metrics; this is the in-app engagement layer.
+
+## Endpoint
+
+`GET /admin/metrics` → JSON (`MetricsReport`). Guarded by a **separate** admin bearer
+token, distinct from the device-key (`score`) auth:
+
+```
+curl -H "Authorization: Bearer $ADMIN_TOKEN" https://api.matchcutgame.app/admin/metrics
+```
+
+Set `ADMIN_TOKEN` as a secret env var on the container. **If it is unset the route is
+not installed at all** — metrics are never exposed by default. (Deploy note: like every
+container env change, set it via the deploy pipeline; see `docs/deployment.md`.)
+
+Response shape: `totals` (lifetime), `weeks[]` (per weekly pack), `retention[]` (each
+consecutive pack pair).
+
+## Canonical SQL (run by hand)
+
+The repository runs exactly these. Handy for ad-hoc checks via `psql`.
+
+**Totals**
+
+```sql
+SELECT (SELECT count(*) FROM identity)                                AS registered_players,
+       (SELECT count(DISTINCT handle) FROM submission)                AS ever_played,
+       (SELECT count(*) FROM identity WHERE display_name IS NOT NULL) AS named_players;
+```
+
+**Weekly active players (WAP) + average score**
+
+`submission` is one row per (handle, pack) (`submission_one_per_week`), so the active
+count is just `count(handle)` per pack.
+
+```sql
+SELECT p.pack_id, p.pack_version, p.title, p.opens_at, p.closes_at,
+       count(s.handle)                                     AS active_players,
+       COALESCE(round(avg(s.server_score)::numeric, 1), 0) AS avg_score
+FROM pack p
+LEFT JOIN submission s
+  ON s.pack_id = p.pack_id AND s.pack_version = p.pack_version
+GROUP BY p.pack_id, p.pack_version, p.title, p.opens_at, p.closes_at
+ORDER BY p.opens_at;
+```
+
+**Week-over-week retention** — share of week N players who also played week N+1.
+
+```sql
+WITH ordered AS (
+    SELECT pack_id, pack_version, title,
+           row_number() OVER (ORDER BY opens_at) AS wk
+    FROM pack
+),
+played AS (
+    SELECT DISTINCT o.wk, s.handle
+    FROM submission s
+    JOIN ordered o ON o.pack_id = s.pack_id AND o.pack_version = s.pack_version
+)
+SELECT a.pack_id AS from_pack, b.pack_id AS to_pack,
+       count(DISTINCT pa.handle)                                        AS base,
+       count(DISTINCT pb.handle)                                        AS retained,
+       round(100.0 * count(DISTINCT pb.handle)
+             / NULLIF(count(DISTINCT pa.handle), 0), 1)                 AS retention_pct
+FROM ordered a
+JOIN ordered b ON b.wk = a.wk + 1
+LEFT JOIN played pa ON pa.wk = a.wk
+LEFT JOIN played pb ON pb.wk = b.wk AND pb.handle = pa.handle
+GROUP BY a.wk, a.pack_id, b.pack_id
+ORDER BY a.wk;
+```
+
+`active_players` is your true weekly MAU — the number the revenue model runs on.
+Follow-ons (admin dashboard, conversion funnel) are MCG-184 / MCG-185.

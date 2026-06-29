@@ -12,6 +12,9 @@ data class AppConfig(
     val port: Int,
     /** Base URL of the pack-delivery bucket; manifest at <base>/manifest.json (MCG-57). */
     val packBaseUrl: String,
+    /** Bearer token guarding the admin metrics endpoint (MCG-183). Null = the /admin
+     *  route is not installed at all, so metrics are never exposed by default. */
+    val adminToken: String? = null,
 ) {
     companion object {
         const val DEFAULT_PACK_BASE_URL = "https://matchcut-packs.s3.fr-par.scw.cloud/"
@@ -26,6 +29,7 @@ data class AppConfig(
                 databasePassword = env("DATABASE_PASSWORD"),
                 port = env("PORT")?.toInt() ?: 8080,
                 packBaseUrl = (env("PACK_BASE_URL") ?: DEFAULT_PACK_BASE_URL).ensureTrailingSlash(),
+                adminToken = env("ADMIN_TOKEN")?.takeIf { it.isNotBlank() },
             )
         }
 

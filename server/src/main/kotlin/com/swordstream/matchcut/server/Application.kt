@@ -21,6 +21,8 @@ import com.swordstream.matchcut.server.db.toDataSource
 import com.swordstream.matchcut.server.pack.PackFetcher
 import com.swordstream.matchcut.server.pack.PackKeyProvider
 import com.swordstream.matchcut.server.db.LeaderboardRepository
+import com.swordstream.matchcut.server.db.MetricsRepository
+import com.swordstream.matchcut.server.metrics.MetricsReader
 import com.swordstream.matchcut.server.scoring.DbLeaderboardReader
 import com.swordstream.matchcut.server.scoring.DbScoreService
 import com.swordstream.matchcut.server.scoring.LeaderboardReader
@@ -47,6 +49,7 @@ import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.put
 import io.ktor.server.routing.routing
+import java.security.MessageDigest
 import java.time.Instant
 import java.util.Base64
 import kotlin.time.Duration.Companion.seconds
@@ -85,6 +88,7 @@ fun main() {
     val scoreService = DbScoreService(packKeys, SubmissionRepository(dataSource))
     val leaderboard = DbLeaderboardReader(LeaderboardRepository(dataSource))
     val identities = IdentityRepository(dataSource)
+    val metrics = MetricsRepository(dataSource)
     // Postgres-backed single-use nonce store so assertion replay protection (MCG-77)
     // holds across the scale-to-zero / multi-instance fleet, not just per process.
     val nonces = DbNonceStore(dataSource)
@@ -110,6 +114,8 @@ fun main() {
                 override fun set(publicKeyBase64: String, handle: String, name: String) =
                     identities.setDisplayName(publicKeyBase64, handle, name)
             },
+            metrics = metrics,
+            adminToken = config.adminToken,
         )
     }.start(wait = true)
 }
@@ -143,6 +149,8 @@ fun Application.module(
     leaderboard: LeaderboardReader = LeaderboardReader { _, _, _, _ -> error("leaderboard not configured") },
     registrar: IdentityRegistrar = IdentityRegistrar { _, _ -> },
     names: DisplayNameStore = DisplayNameStore.Inert,
+    metrics: MetricsReader = MetricsReader { error("metrics not configured") },
+    adminToken: String? = null,
     rateLimits: RateLimits = RateLimits(),
 ) {
     install(ContentNegotiation) { json() }
@@ -153,6 +161,15 @@ fun Application.module(
         // yields null → Ktor responds 401.
         bearer("score") {
             authenticate { credential -> verifier.verify(credential.token) }
+        }
+        // Separate admin bearer for the metrics endpoint (MCG-183), only when a token
+        // is configured. Constant-time compare so the token can't be probed by timing.
+        if (adminToken != null) {
+            bearer("admin") {
+                authenticate { credential ->
+                    if (tokensMatch(credential.token, adminToken)) AdminPrincipal else null
+                }
+            }
         }
     }
 
@@ -263,8 +280,25 @@ fun Application.module(
                 }
             }
         }
+
+        // Admin-only engagement metrics (MCG-183, epic MCG-182). Installed only when
+        // ADMIN_TOKEN is set, so it can never leak by default. Not rate-limited — admin
+        // traffic is negligible and shouldn't share the public API's budget.
+        if (adminToken != null) {
+            authenticate("admin") {
+                get("/admin/metrics") {
+                    call.respond(metrics.report())
+                }
+            }
+        }
     }
 }
+
+private object AdminPrincipal
+
+/** Constant-time comparison so the admin token can't be recovered by timing probes. */
+private fun tokensMatch(provided: String, expected: String): Boolean =
+    MessageDigest.isEqual(provided.toByteArray(), expected.toByteArray())
 
 private const val DEFAULT_LEADERBOARD_LIMIT = 20
 private const val MAX_LEADERBOARD_LIMIT = 100
