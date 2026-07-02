@@ -49,6 +49,7 @@ fun homeInfoFor(
 ): HomeInfo {
     val current = CadencePolicy.currentPack(entries, todayIso)
     val live = current != null
+    val isOpen = current?.let { CadencePolicy.windowState(it, todayIso) } is WindowState.Open
     return HomeInfo(
         title = if (live) pack.title else null,
         theme = if (live) pack.theme else null,
@@ -56,8 +57,12 @@ fun homeInfoFor(
         releaseDate = pack.releaseDate,
         closesDate = pack.leaderboardCloses,
         questionCount = pack.questions.size,
-        isOpen = current?.let { CadencePolicy.windowState(it, todayIso) } is WindowState.Open,
-        canPlay = playState is PlayState.Playable,
+        isOpen = isOpen,
+        // Only offer a run while the window is open. A completed session locks play
+        // (AlreadyPlayed); a closed window falls through to the "set has closed" copy
+        // instead of the old bug where a just-closed current pack still showed "Begin"
+        // and then failed submit with 409 WindowClosed (MCG-167).
+        canPlay = playState is PlayState.Playable && isOpen,
         alreadyPlayedScore = (playState as? PlayState.AlreadyPlayed)?.localScore,
         standing = standing,
     )
