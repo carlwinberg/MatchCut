@@ -1,5 +1,7 @@
 package com.swordstream.matchcut.server
 
+import com.swordstream.matchcut.server.metrics.Cohorts
+import com.swordstream.matchcut.server.metrics.Funnel
 import com.swordstream.matchcut.server.metrics.MetricsReader
 import com.swordstream.matchcut.server.metrics.MetricsReport
 import com.swordstream.matchcut.server.metrics.RetentionStep
@@ -24,10 +26,12 @@ class DashboardRouteTest {
     private val report = MetricsReport(
         generatedAt = "2026-06-26T00:00:00Z",
         totals = Totals(registeredPlayers = 10, everPlayed = 7, namedPlayers = 3),
+        funnel = Funnel(registered = 10, everPlayed = 7, named = 3, paid = null),
         weeks = listOf(
             WeekMetrics("w1", 1, "Week one", "2026-06-01T00:00:00Z", "2026-06-08T00:00:00Z", activePlayers = 5, avgScore = 2.4),
         ),
         retention = listOf(RetentionStep("w1", "Week one", "w2", base = 5, retained = 2, retentionPct = 40.0)),
+        cohorts = Cohorts(latestPackId = "w1", newActive = 2, returningActive = 3),
     )
     private val reader = MetricsReader { report }
 

@@ -13,8 +13,41 @@ import kotlinx.serialization.Serializable
 data class MetricsReport(
     val generatedAt: String,
     val totals: Totals,
+    val funnel: Funnel,
     val weeks: List<WeekMetrics>,
     val retention: List<RetentionStep>,
+    val cohorts: Cohorts,
+)
+
+/**
+ * The conversion funnel the revenue model is built on (MCG-185, epic MCG-182), from
+ * existing data: [registered] devices → [everPlayed] (submitted ≥1 run) → [named] (set a
+ * leaderboard name, the engagement leading indicator). [paid] is the free→paid stage — it
+ * stays **null until a paid tier (Club/IAP) exists** and Play's purchase signal is wired to
+ * the player identity (its own follow-up, blocked). The three free stages mirror [Totals]
+ * by design: totals are the lifetime aggregates, the funnel is those same counts presented
+ * as an ordered conversion so the drop-off between stages is legible.
+ */
+@Serializable
+data class Funnel(
+    val registered: Int,
+    val everPlayed: Int,
+    val named: Int,
+    val paid: Int? = null,
+)
+
+/**
+ * New-vs-returning split of the most recent week's active players (MCG-185), keyed off
+ * `identity.created_at`: of everyone who submitted against [latestPackId], [newActive]
+ * registered on/after that pack opened (they arrived this week) and [returningActive]
+ * registered earlier (they came back). An active handle with no identity row counts as
+ * returning. All zero / [latestPackId] null when there's no pack or no activity yet.
+ */
+@Serializable
+data class Cohorts(
+    val latestPackId: String?,
+    val newActive: Int,
+    val returningActive: Int,
 )
 
 /** Lifetime aggregates across all weeks. */

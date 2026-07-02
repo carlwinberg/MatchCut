@@ -31,6 +31,31 @@ fun renderMetricsDashboard(report: MetricsReport): String {
         append(tile("Named", t.namedPlayers.toString(), "set a leaderboard name"))
         append("</section>")
 
+        append("<section><h2>Conversion funnel</h2>")
+        val f = report.funnel
+        val top = f.registered
+        append("<div class=\"funnel\">")
+        append(funnelRow("Registered", f.registered, top, "devices with a play key"))
+        append(funnelRow("Ever played", f.everPlayed, top, "submitted ≥1 run"))
+        append(funnelRow("Named", f.named, top, "set a leaderboard name"))
+        append(funnelPaidRow(f.paid))
+        append("</div>")
+        append("</section>")
+
+        append("<section><h2>New vs returning <span class=\"dim\">· latest week</span></h2>")
+        val co = report.cohorts
+        if (co.latestPackId == null || (co.newActive + co.returningActive) == 0) {
+            append("<p class=\"empty\">No activity in the latest week yet.</p>")
+        } else {
+            val total = co.newActive + co.returningActive
+            append("<p class=\"meta\">of ${total} active in <span class=\"mono\">${esc(co.latestPackId)}</span></p>")
+            append("<div class=\"split\">")
+            append(splitPart("New", co.newActive, total, "registered this week"))
+            append(splitPart("Returning", co.returningActive, total, "registered earlier"))
+            append("</div>")
+        }
+        append("</section>")
+
         append("<section><h2>Weekly active players</h2>")
         append(sparkline(report.weeks.map { it.activePlayers }))
         if (report.weeks.isEmpty()) {
@@ -80,6 +105,33 @@ fun renderMetricsDashboard(report: MetricsReport): String {
 private fun tile(label: String, value: String, note: String): String =
     "<div class=\"tile\"><div class=\"value\">${esc(value)}</div>" +
         "<div class=\"label\">${esc(label)}</div><div class=\"note\">${esc(note)}</div></div>"
+
+/** One funnel stage: a labelled bar whose width is [count]/[top], with the share as text. */
+private fun funnelRow(label: String, count: Int, top: Int, note: String): String {
+    val pct = if (top <= 0) 0.0 else count * 100.0 / top
+    return "<div class=\"frow\">" +
+        "<div class=\"fhead\"><span class=\"flabel\">${esc(label)}</span>" +
+        "<span class=\"fval\">${count} <span class=\"dim\">· ${oneDp(pct)}%</span></span></div>" +
+        "<div class=\"bar\"><div class=\"fill\" style=\"width:${oneDp(pct)}%\"></div></div>" +
+        "<div class=\"note\">${esc(note)}</div></div>"
+}
+
+/** The blocked free→paid stage — shown explicitly so the seam is visible, not omitted. */
+private fun funnelPaidRow(paid: Int?): String =
+    if (paid != null) {
+        funnelRow("Paid", paid, paid, "subscribed")
+    } else {
+        "<div class=\"frow blocked\"><div class=\"fhead\"><span class=\"flabel\">Paid</span>" +
+            "<span class=\"fval dim\">—</span></div>" +
+            "<div class=\"bar\"><div class=\"fill blocked\"></div></div>" +
+            "<div class=\"note\">blocked — awaiting a paid tier + Play purchase signal</div></div>"
+    }
+
+private fun splitPart(label: String, count: Int, total: Int, note: String): String {
+    val pct = if (total <= 0) 0.0 else count * 100.0 / total
+    return "<div class=\"tile\"><div class=\"value\">${count} <span class=\"dim\" style=\"font-size:16px\">${oneDp(pct)}%</span></div>" +
+        "<div class=\"label\">${esc(label)}</div><div class=\"note\">${esc(note)}</div></div>"
+}
 
 /**
  * A dependency-free inline-SVG sparkline of the weekly-active trend. Values are plotted
@@ -142,6 +194,16 @@ section { max-width: 860px; margin: 0 auto; }
 .tile .label { margin-top: 8px; font-size: 13px; font-weight: 600; }
 .tile .note { color: #8A8175; font-size: 12px; margin-top: 2px; }
 .spark { width: 100%; height: 64px; display: block; margin-bottom: 12px; }
+.funnel { display: flex; flex-direction: column; gap: 14px; }
+.frow .fhead { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 5px; }
+.frow .flabel { font-size: 13px; font-weight: 600; }
+.frow .fval { font-variant-numeric: tabular-nums; font-weight: 600; }
+.bar { height: 12px; background: #1F1A15; border: 1px solid #2C2620; border-radius: 6px; overflow: hidden; }
+.bar .fill { height: 100%; background: #F0512E; border-radius: 6px 0 0 6px; }
+.frow.blocked .flabel { color: #8A8175; }
+.bar .fill.blocked { width: 100%; background: repeating-linear-gradient(45deg, #241E18, #241E18 6px, #1F1A15 6px, #1F1A15 12px); }
+.frow .note { color: #8A8175; font-size: 12px; margin-top: 3px; }
+.split { display: flex; gap: 14px; }
 table { width: 100%; border-collapse: collapse; font-size: 14px; }
 th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid #2C2620; }
 th { color: #A89F92; font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600; }

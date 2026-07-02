@@ -1,5 +1,7 @@
 package com.swordstream.matchcut.server.db
 
+import com.swordstream.matchcut.server.metrics.Cohorts
+import com.swordstream.matchcut.server.metrics.Funnel
 import com.swordstream.matchcut.server.metrics.MetricsReader
 import com.swordstream.matchcut.server.metrics.MetricsReport
 import com.swordstream.matchcut.server.metrics.RetentionStep
@@ -114,11 +116,57 @@ class MetricsRepository(private val dataSource: DataSource) : MetricsReader {
             }
         }
 
+        // New-vs-returning cohorts (MCG-185): of the players active in the most recent
+        // week (the canonical latest pack by opens_at, any version), how many registered
+        // on/after that pack opened ("new") vs earlier ("returning"). An active handle
+        // with no identity row (best-effort registration may lag) counts as returning.
+        // Empty-safe: with no pack / no activity the CROSS JOIN yields no rows, so the
+        // aggregate returns a single all-zero row and latest_pack_id is null.
+        val cohorts = c.prepareStatement(
+            """
+            WITH latest AS (
+                SELECT pack_id, opens_at
+                FROM pack
+                ORDER BY opens_at DESC, pack_id DESC
+                LIMIT 1
+            ),
+            active AS (
+                SELECT DISTINCT s.handle
+                FROM submission s
+                JOIN latest l ON s.pack_id = l.pack_id
+            )
+            SELECT (SELECT pack_id FROM latest) AS latest_pack_id,
+                   count(*) FILTER (WHERE i.created_at >= l.opens_at)                        AS new_active,
+                   count(*) FILTER (WHERE i.created_at <  l.opens_at OR i.created_at IS NULL) AS returning_active
+            FROM active a
+            CROSS JOIN latest l
+            LEFT JOIN identity i ON i.handle = a.handle
+            """.trimIndent(),
+        ).use { ps ->
+            ps.executeQuery().use { rs ->
+                rs.next()
+                Cohorts(
+                    latestPackId = rs.getString("latest_pack_id"),
+                    newActive = rs.getInt("new_active"),
+                    returningActive = rs.getInt("returning_active"),
+                )
+            }
+        }
+
         MetricsReport(
             generatedAt = Instant.now().toString(),
             totals = totals,
+            // The free stages are the lifetime totals as an ordered funnel; paid is blocked
+            // on a paid tier existing (MCG-185 follow-up), so it stays null for now.
+            funnel = Funnel(
+                registered = totals.registeredPlayers,
+                everPlayed = totals.everPlayed,
+                named = totals.namedPlayers,
+                paid = null,
+            ),
             weeks = weeks,
             retention = retention,
+            cohorts = cohorts,
         )
     }
 }

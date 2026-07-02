@@ -66,6 +66,14 @@ class MetricsRepositoryDbTest {
         assertEquals(4, report.totals.everPlayed)
         assertEquals(2, report.totals.namedPlayers)
 
+        // Funnel mirrors the lifetime totals; paid is blocked (null) until a paid tier exists.
+        assertEquals(4, report.funnel.registered)
+        assertEquals(4, report.funnel.everPlayed)
+        assertEquals(2, report.funnel.named)
+        assertEquals(null, report.funnel.paid)
+        // Latest week is w2 (the cohort split itself is exercised in its own test).
+        assertEquals("w2", report.cohorts.latestPackId)
+
         assertEquals(listOf("w1", "w2"), report.weeks.map { it.packId })
         assertEquals(listOf(3, 3), report.weeks.map { it.activePlayers })
 
@@ -119,5 +127,50 @@ class MetricsRepositoryDbTest {
         assertEquals(3, step.base)
         assertEquals(2, step.retained)
         assertEquals(66.7, step.retentionPct, 0.05)
+    }
+
+    /**
+     * New-vs-returning cohorts (MCG-185): of the players active in the latest week, those
+     * whose identity was created on/after that pack opened are "new", the rest "returning"
+     * — and an active handle with no identity row also counts as returning.
+     */
+    @Test
+    fun cohorts_split_latest_week_actives_by_created_at() {
+        assumeTrue(DbTestSupport.available)
+        val dbUrl = DbTestSupport.freshDatabase("mcg_metrics_cohorts")
+        Migrations.migrate(dbUrl, DbTestSupport.user, DbTestSupport.password)
+        ds = DbTestSupport.dataSource(dbUrl)
+        ds!!.connection.use { c ->
+            fun pack(packId: String, opens: Instant) =
+                c.prepareStatement(
+                    "INSERT INTO pack (pack_id, pack_version, title, opens_at, closes_at) VALUES (?,1,?,?,?)",
+                ).use { ps ->
+                    ps.setString(1, packId); ps.setString(2, packId)
+                    ps.setTimestamp(3, Timestamp.from(opens)); ps.setTimestamp(4, Timestamp.from(opens.plusSeconds(86400)))
+                    ps.executeUpdate()
+                }
+            fun play(handle: String, packId: String) =
+                c.prepareStatement(
+                    "INSERT INTO submission (handle, pack_id, pack_version, answers, server_score) VALUES (?,?,1,'[]'::jsonb,1)",
+                ).use { ps -> ps.setString(1, handle); ps.setString(2, packId); ps.executeUpdate() }
+            fun identity(handle: String, createdAt: Instant) =
+                c.prepareStatement("INSERT INTO identity (public_key, handle, created_at) VALUES (?,?,?)").use { ps ->
+                    ps.setString(1, "pk-$handle"); ps.setString(2, handle); ps.setTimestamp(3, Timestamp.from(createdAt)); ps.executeUpdate()
+                }
+
+            pack("w1", w1Open); pack("w2", w2Open) // w2 is the latest (opens 2026-06-08)
+            // All four are active in the latest week.
+            listOf("alice", "bob", "carol", "dave").forEach { play(it, "w2") }
+            play("alice", "w1") // also played w1 — cohort is by created_at, not prior play
+            identity("alice", w1Open)               // registered before w2 opened → returning
+            identity("bob", w2Open)                 // registered exactly at open → new (>=)
+            identity("carol", w2Open.plusSeconds(3600)) // registered after open → new
+            // dave: no identity row → returning
+        }
+
+        val cohorts = MetricsRepository(ds!!).report().cohorts
+        assertEquals("w2", cohorts.latestPackId)
+        assertEquals(2, cohorts.newActive)        // bob, carol
+        assertEquals(2, cohorts.returningActive)  // alice (early), dave (no identity)
     }
 }

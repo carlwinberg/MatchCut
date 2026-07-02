@@ -16,11 +16,14 @@ class DashboardTest {
         retention: List<RetentionStep> = listOf(
             RetentionStep("noir_w1", "Week one", "noir_w2", base = 5, retained = 2, retentionPct = 40.0),
         ),
+        cohorts: Cohorts = Cohorts(latestPackId = "noir_w2", newActive = 3, returningActive = 5),
     ) = MetricsReport(
         generatedAt = "2026-06-26T00:00:00Z",
         totals = Totals(registeredPlayers = 10, everPlayed = 7, namedPlayers = 3),
+        funnel = Funnel(registered = 10, everPlayed = 7, named = 3, paid = null),
         weeks = weeks,
         retention = retention,
+        cohorts = cohorts,
     )
 
     @Test
@@ -39,6 +42,31 @@ class DashboardTest {
         assertContains(html, "40.0%")
         // Sparkline drawn (two points)
         assertContains(html, "<polyline")
+        // Funnel section with its stages and the blocked paid seam
+        assertContains(html, "Conversion funnel")
+        assertContains(html, "Ever played")
+        assertContains(html, "blocked — awaiting a paid tier")
+        // New-vs-returning cohorts for the latest week
+        assertContains(html, "New vs returning")
+        assertContains(html, "noir_w2")   // latest pack id
+        assertContains(html, "Returning")
+    }
+
+    @Test
+    fun shows_paid_stage_when_present() {
+        val html = renderMetricsDashboard(
+            report().copy(funnel = Funnel(registered = 10, everPlayed = 7, named = 3, paid = 2))
+        )
+        assertFalse(html.contains("blocked — awaiting a paid tier"), "paid stage should render as a real row once present")
+    }
+
+    @Test
+    fun cohorts_empty_when_no_latest_activity() {
+        val html = renderMetricsDashboard(
+            report(weeks = emptyList(), retention = emptyList())
+                .copy(cohorts = Cohorts(latestPackId = null, newActive = 0, returningActive = 0))
+        )
+        assertContains(html, "No activity in the latest week yet.")
     }
 
     @Test

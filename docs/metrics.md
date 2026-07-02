@@ -21,8 +21,21 @@ Set `ADMIN_TOKEN` as a secret env var on the container. **If it is unset the rou
 not installed at all** — metrics are never exposed by default. (Deploy note: like every
 container env change, set it via the deploy pipeline; see `docs/deployment.md`.)
 
-Response shape: `totals` (lifetime), `weeks[]` (per weekly pack), `retention[]` (each
-consecutive pack pair).
+Response shape: `totals` (lifetime), `funnel` (conversion), `weeks[]` (per weekly pack),
+`retention[]` (each consecutive pack pair), `cohorts` (new-vs-returning, latest week).
+
+### Conversion funnel + cohorts (MCG-185)
+
+`funnel` is the revenue model's funnel from existing data — `registered` → `everPlayed`
+(submitted ≥1 run) → `named` (set a leaderboard name, the engagement leading indicator).
+The three free stages are the lifetime `totals` presented as an ordered conversion. The
+free→paid stage (`funnel.paid`) is **null until a paid tier (Club/IAP) exists** and Play's
+purchase signal (Real-time Developer Notifications / the Play Developer API) is wired to
+the player identity — that attribution work is its own follow-up ticket, blocked.
+
+`cohorts` splits the **latest week's** active players by `identity.created_at`: `newActive`
+registered on/after that pack opened, `returningActive` earlier (an active handle with no
+identity row counts as returning).
 
 ### HTML dashboard (MCG-184)
 
@@ -50,6 +63,29 @@ The repository runs exactly these. Handy for ad-hoc checks via `psql`.
 SELECT (SELECT count(*) FROM identity)                                AS registered_players,
        (SELECT count(DISTINCT handle) FROM submission)                AS ever_played,
        (SELECT count(*) FROM identity WHERE display_name IS NOT NULL) AS named_players;
+```
+
+The funnel reuses these three counts (registered → ever_played → named); `paid` is not
+queried — it stays null until the paid tier + Play purchase-signal wiring exists.
+
+**New-vs-returning cohorts (latest week)**
+
+Splits the latest pack's active players by whether they registered before or after that
+pack opened.
+
+```sql
+WITH latest AS (
+    SELECT pack_id, opens_at FROM pack ORDER BY opens_at DESC, pack_id DESC LIMIT 1
+),
+active AS (
+    SELECT DISTINCT s.handle FROM submission s JOIN latest l ON s.pack_id = l.pack_id
+)
+SELECT (SELECT pack_id FROM latest)                                              AS latest_pack_id,
+       count(*) FILTER (WHERE i.created_at >= l.opens_at)                        AS new_active,
+       count(*) FILTER (WHERE i.created_at <  l.opens_at OR i.created_at IS NULL) AS returning_active
+FROM active a
+CROSS JOIN latest l
+LEFT JOIN identity i ON i.handle = a.handle;
 ```
 
 **Weekly active players (WAP) + average score**
