@@ -23,17 +23,21 @@ import com.swordstream.matchcut.server.pack.PackKeyProvider
 import com.swordstream.matchcut.server.db.LeaderboardRepository
 import com.swordstream.matchcut.server.db.MetricsRepository
 import com.swordstream.matchcut.server.metrics.MetricsReader
+import com.swordstream.matchcut.server.metrics.renderMetricsDashboard
 import com.swordstream.matchcut.server.scoring.DbLeaderboardReader
 import com.swordstream.matchcut.server.scoring.DbScoreService
 import com.swordstream.matchcut.server.scoring.LeaderboardReader
 import com.swordstream.matchcut.server.scoring.ScoreOutcome
 import com.swordstream.matchcut.server.scoring.ScoreService
+import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.Application
 import io.ktor.server.application.install
 import io.ktor.server.auth.Authentication
+import io.ktor.server.auth.UserIdPrincipal
 import io.ktor.server.auth.authenticate
+import io.ktor.server.auth.basic
 import io.ktor.server.auth.bearer
 import io.ktor.server.auth.principal
 import io.ktor.server.engine.embeddedServer
@@ -170,6 +174,16 @@ fun Application.module(
                     if (tokensMatch(credential.token, adminToken)) AdminPrincipal else null
                 }
             }
+            // Browser-facing gate for the HTML dashboard (MCG-184): the same ADMIN_TOKEN,
+            // but over HTTP Basic so a browser prompts natively (a bearer header can't be
+            // set on a plain navigation). Username is ignored; the password is the token,
+            // constant-time compared. HTTPS keeps it confidential in transit.
+            basic("admin-web") {
+                realm = "Match Cut metrics"
+                validate { creds ->
+                    if (tokensMatch(creds.password, adminToken)) UserIdPrincipal("admin") else null
+                }
+            }
         }
     }
 
@@ -288,6 +302,13 @@ fun Application.module(
             authenticate("admin") {
                 get("/admin/metrics") {
                     call.respond(metrics.report())
+                }
+            }
+            // The same numbers as a server-rendered HTML page (MCG-184), Basic-gated so
+            // it's viewable in a browser. In-house render, no third-party dashboard.
+            authenticate("admin-web") {
+                get("/admin/dashboard") {
+                    call.respondText(renderMetricsDashboard(metrics.report()), ContentType.Text.Html)
                 }
             }
         }

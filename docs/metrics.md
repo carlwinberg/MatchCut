@@ -24,6 +24,22 @@ container env change, set it via the deploy pipeline; see `docs/deployment.md`.)
 Response shape: `totals` (lifetime), `weeks[]` (per weekly pack), `retention[]` (each
 consecutive pack pair).
 
+### HTML dashboard (MCG-184)
+
+`GET /admin/dashboard` renders the same `MetricsReport` as a small server-rendered HTML
+page (stat tiles, a weekly-active sparkline, and the weeks + retention tables) so the
+numbers can be read in a browser instead of as raw JSON. It's in-house — no third-party
+dashboard, no external assets — so it stays EU-resident.
+
+It's gated by the same `ADMIN_TOKEN`, but over **HTTP Basic** rather than bearer, so a
+browser prompts for credentials natively (a bearer header can't be set on a plain
+navigation). Any username; the **password is the token**. Only installed when
+`ADMIN_TOKEN` is set, same as the JSON route. Always serve it over HTTPS.
+
+```
+open https://api.matchcutgame.app/admin/dashboard   # browser prompts; password = $ADMIN_TOKEN
+```
+
 ## Canonical SQL (run by hand)
 
 The repository runs exactly these. Handy for ad-hoc checks via `psql`.
