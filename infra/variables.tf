@@ -44,3 +44,10 @@ variable "server_image_tag" {
   type        = string
   default     = "latest"
 }
+
+variable "admin_token" {
+  description = "Bearer token guarding the admin metrics/dashboard endpoints (MCG-183/184). Write-only secret env like db_secret_key — supplied at deploy as TF_VAR_admin_token (from GH secret MATCHCUT_ADMIN_TOKEN); never committed. Blank = admin routes stay unregistered (the app's AppConfig treats a blank token as 'disabled')."
+  type        = string
+  default     = ""
+  sensitive   = true
+}

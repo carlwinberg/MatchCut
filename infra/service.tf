@@ -43,7 +43,7 @@ resource "scaleway_container" "server" {
   cpu_limit    = 500  # mvCPU
   memory_limit = 1024 # MB — headroom for the JVM (Netty + Flyway + JDBC).
 
-  privacy     = "public"     # /health must be reachable unauthenticated.
+  privacy     = "public" # /health must be reachable unauthenticated.
   protocol    = "http1"
   http_option = "redirected" # force HTTPS (redirect http -> https).
   deploy      = true
@@ -66,10 +66,27 @@ resource "scaleway_container" "server" {
   # USER is the dedicated least-privilege matchcut-runtime application (role_readwrite,
   # DML only) — NOT the admin matchcut-terraform identity. PASSWORD is a matchcut-runtime
   # API key minted out-of-band (TF_VAR_db_secret_key).
+  #
+  # ADMIN_TOKEN (MCG-183/184) guards /admin/metrics + /admin/dashboard; supplied at
+  # deploy as TF_VAR_admin_token (GH secret MATCHCUT_ADMIN_TOKEN). Write-only like the
+  # DB creds, so — like db_secret_key — it MUST be passed on every apply or it resets.
   secret_environment_variables = {
     DATABASE_URL      = local.jdbc_url
     DATABASE_USER     = scaleway_iam_application.runtime.id
     DATABASE_PASSWORD = var.db_secret_key
+    ADMIN_TOKEN       = var.admin_token
+  }
+
+  # Footgun guard (MCG-189): secret_environment_variables is write-only, so an apply
+  # that forgets TF_VAR_db_secret_key silently blanks DATABASE_PASSWORD and takes the
+  # DB down. Fail LOUDLY instead. Terraform evaluates preconditions at plan *and* apply,
+  # so this also reds the PR plan when the MATCHCUT_DB_SECRET_KEY secret is unset — the
+  # intended forcing function: the secret must exist before any plan/deploy can pass.
+  lifecycle {
+    precondition {
+      condition     = var.db_secret_key != ""
+      error_message = "db_secret_key is empty — pass TF_VAR_db_secret_key (GH secret MATCHCUT_DB_SECRET_KEY) or you will blank DATABASE_PASSWORD and break the DB connection."
+    }
   }
 }
 

@@ -41,6 +41,12 @@ env:
   SCW_ACCESS_KEY: ${{ secrets.SCW_TF_ACCESS_KEY }}
   SCW_SECRET_KEY: ${{ secrets.SCW_TF_SECRET_KEY }}
   TF_VAR_region: fr-par
+  # Write-only container secrets — MUST be passed on every apply (incl. the plan on
+  # PRs) or `terraform apply` blanks DATABASE_PASSWORD (DB outage) and drops the admin
+  # token. See MCG-189; a lifecycle precondition in service.tf fails the apply loudly
+  # if db_secret_key is empty. Values live in the repo/environment secrets below.
+  TF_VAR_db_secret_key: ${{ secrets.MATCHCUT_DB_SECRET_KEY }}
+  TF_VAR_admin_token: ${{ secrets.MATCHCUT_ADMIN_TOKEN }}
 
 jobs:
   # Read-only plan on PRs touching infra/server — never mutates.
