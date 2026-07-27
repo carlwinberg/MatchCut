@@ -99,20 +99,28 @@ capability), its name may change — update `PROVISIONING_PROFILE_SPECIFIER` in
    physical hardware needed) should now succeed, since `project.yml` already
    points Release at this exact cert + profile via Manual signing.
 
-## CI: App Store Connect API key
+## CI: App Store Connect API key (done — 2026-07-27)
 
 Interactive sign-in doesn't help CI. For unattended builds/uploads (fastlane, Xcode
-Cloud, or a future GitHub Actions job), create a **Team Key**:
+Cloud, or a future GitHub Actions job), created a **Team Key**:
 
-1. [appstoreconnect.apple.com](https://appstoreconnect.apple.com) → **Users and
-   Access → Integrations → App Store Connect API** → **Team Keys** → **Generate API
-   Key**. Role: **App Manager** is enough for uploads; avoid Admin unless something
-   later needs it.
-2. Download the `.p8` **once** — Apple does not let you re-download it.
-3. Record the key in your local secrets store at mint time (never in this repo):
-   - `ASC_KEY_ID`
-   - `ASC_ISSUER_ID`
-   - `ASC_PRIVATE_KEY` (the `.p8` contents)
+| Property | Value |
+|---|---|
+| Name | `MatchCut CI` |
+| Key ID | `CHP7V4HA93` |
+| Role | App Manager (enough for uploads; avoided Admin) |
+| Issuer ID | shared per-team, in the central secrets store |
+| `.p8` | `~/.config/matchcut/AuthKey_CHP7V4HA93.p8` (mode 600), SHA-256 recorded in the central secrets store alongside it |
+
+Recorded at mint time in the central secrets `.env` (never in this repo):
+`ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_PRIVATE_KEY_B64` (the `.p8` contents,
+base64-encoded since the file is PEM/multi-line — decode with
+`echo "$ASC_PRIVATE_KEY_B64" | base64 -d > AuthKey_<ASC_KEY_ID>.p8`). Round-trip
+verified: the decoded copy is byte-identical to the file on disk.
+
+Apple allows exactly one download of a Team Key's `.p8` — if this one is ever
+lost, revoke it in App Store Connect and generate a new one; there's no recovery
+path for a lost key, only replacement.
 
 ## Backup discipline
 
