@@ -1,0 +1,59 @@
+name: iosApp
+options:
+  bundleIdPrefix: com.swordstream
+  deploymentTarget:
+    iOS: "15.0"
+  createIntermediateGroups: true
+
+targets:
+  iosApp:
+    type: application
+    platform: iOS
+    sources:
+      - path: iosApp/Sources
+      - path: iosApp/Assets.xcassets
+    info:
+      path: iosApp/Info.plist
+      properties:
+        CFBundleDisplayName: Match Cut
+        LSRequiresIPhoneOS: true
+        # Required by Compose Multiplatform's iOS renderer (PlistSanityCheck) to
+        # support ProMotion high-refresh-rate displays; omitting it is a hard crash.
+        CADisableMinimumFrameDurationOnPhone: true
+        UILaunchScreen: {}
+        UIRequiresFullScreen: true
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.swordstream.matchcut
+        PRODUCT_NAME: MatchCut
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        ENABLE_BITCODE: NO
+        # Direct-framework integration (no CocoaPods) per the Kotlin Multiplatform
+        # "connect manually" guide: the pre-build script below builds Shared.framework
+        # and drops it here; the app links against it from the same path.
+        FRAMEWORK_SEARCH_PATHS: "$(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)"
+        # -lsqlite3: SQLDelight's native driver cinterops against libsqlite3's C API
+        # and expects the consuming app to link it (Kotlin/Native links dynamically).
+        OTHER_LDFLAGS: "$(inherited) -framework Shared -lsqlite3"
+    preBuildScripts:
+      - name: "Compile Kotlin Framework"
+        script: |
+          cd "$SRCROOT/.."
+          ./gradlew :shared:embedAndSignAppleFrameworkForXcode
+        basedOnDependencyAnalysis: false
+        outputFiles: []
+
+schemes:
+  iosApp:
+    build:
+      targets:
+        iosApp: all
+    run:
+      config: Debug
+    archive:
+      config: Release
