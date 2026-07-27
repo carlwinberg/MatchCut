@@ -121,17 +121,35 @@ upload key — losing it (with no backup) means generating a new one, which
 invalidates the existing provisioning profile (a new profile has to be created
 against the new certificate).
 
-- [ ] Export the certificate + private key as a `.p12` from Keychain Access
-      (right-click **Apple Distribution: Winberg Consulting Limited** → Export →
-      set a strong export password).
-- [ ] Back up the `.p12` in **≥2 safe locations**, same pattern as
-      `android-signing.md`'s encrypted-bundle backup.
-- [ ] Also back up the `MatchCut App Store` `.mobileprovision` file — cheap to
-      regenerate from the portal, but saves a round-trip.
-- [ ] Store the export password and the ASC API key (`.p8` + Key ID + Issuer ID) in
-      the password manager.
-- [ ] Record the certificate's SHA-256 here once exported, so a restored copy can
-      be integrity-checked.
+| Property | Value |
+|---|---|
+| Certificate | `matchcut-apple-distribution.p12` — `~/.config/matchcut/` (own export password; **not** the keychain's own passphrase) |
+| Certificate SHA-256 | `B3:3F:5B:54:15:5A:4C:3A:6A:48:28:86:45:49:DD:B4:F1:02:8E:D6:C0:D3:B0:A1:DA:0C:7C:F4:08:64:1B:C0` |
+| Provisioning profile | `MatchCut_App_Store.mobileprovision` — `~/.config/matchcut/` (also installed at `~/Library/MobileDevice/Provisioning Profiles/`) |
+| Encrypted backup bundle | `matchcut-ios-signing-backup-20260727.tar.gz.enc` — `~/.config/matchcut/` (contains both of the above; own passphrase, separate from the `.p12`'s own export password) |
+| Bundle SHA-256 | `510ff126a9a3e6ca992607a68f5dbed86de042bbefb394f6bb988de660536db6` |
+
+The `.p12` was built by exporting *all* keychain identities (macOS `security
+export` has no per-identity filter), then isolating just the Apple Distribution
+cert+key pair — matched by RSA modulus, not assumed ordering — into a fresh
+single-identity `.p12`. The intermediate multi-identity export (which briefly
+contained the unrelated SpectraPSE Developer ID key and a personal Apple
+Development key) was securely deleted.
+
+Progress:
+
+- [x] Exported the certificate + private key as a single-identity `.p12`.
+- [x] Built an encrypted backup bundle (`.p12` + provisioning profile together) —
+      this is safe location #1 (this Mac, `~/.config/matchcut/`, same directory as
+      the Android upload key).
+- [ ] Copy the encrypted bundle to safe location #2, independent of this Mac (e.g.
+      an external drive or a personal cloud vault) — a deliberate choice of
+      *where*, not something to automate blindly.
+- [ ] Store in the password manager: the `.p12`'s own export password, the backup
+      bundle's decryption passphrase, and (once minted) the ASC API key (`.p8` +
+      Key ID + Issuer ID).
+- [ ] Once the passwords are safely in the password manager, delete the plaintext
+      password files this was generated into.
 
 ## If the certificate is lost or revoked
 
