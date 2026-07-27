@@ -19,10 +19,21 @@ targets:
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         LSRequiresIPhoneOS: true
+        # Export compliance (MCG-209): the app only ever touches encryption via
+        # Apple's own OS (Ktor's Darwin engine -> NSURLSession's TLS) — no
+        # proprietary algorithm, no separate/bundled crypto library. That
+        # qualifies for the standard exemption, so this is false rather than
+        # omitted — pre-answers the encryption declaration so it doesn't
+        # re-prompt on every future upload.
+        ITSAppUsesNonExemptEncryption: false
         # Required by Compose Multiplatform's iOS renderer (PlistSanityCheck) to
         # support ProMotion high-refresh-rate displays; omitting it is a hard crash.
         CADisableMinimumFrameDurationOnPhone: true
         UILaunchScreen: {}
+        # MCG-206: the app's background is the dark Auditorium charcoal on every
+        # screen; the default status bar (dark content) is unreadable against it.
+        UIViewControllerBasedStatusBarAppearance: false
+        UIStatusBarStyle: UIStatusBarStyleLightContent
         UIRequiresFullScreen: true
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
