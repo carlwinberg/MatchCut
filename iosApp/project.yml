@@ -33,6 +33,13 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         ENABLE_BITCODE: NO
+        # Automatic signing under the existing Apple Developer Program org account
+        # (Winberg Consulting Limited — same publisher entity as the Play listing,
+        # MCG-174). No Distribution cert/profile exists yet (MCG-219): once someone
+        # signs into Xcode with this team, Xcode mints them on first device/Archive
+        # build. Pinned here so `xcodegen generate` doesn't wipe the team selection.
+        CODE_SIGN_STYLE: Automatic
+        DEVELOPMENT_TEAM: 573834BDH6
         # Direct-framework integration (no CocoaPods) per the Kotlin Multiplatform
         # "connect manually" guide: the pre-build script below builds Shared.framework
         # and drops it here; the app links against it from the same path.
