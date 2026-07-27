@@ -1,6 +1,6 @@
 # iOS signing & release keys
 
-How MatchCut/Splice will sign its iOS builds, and the discipline for protecting the
+How MatchCut/Splice signs its iOS builds, and the discipline for protecting the
 signing identity. Mirrors the care taken with the Android upload key
 ([android-signing.md](android-signing.md)) and the SpectraPSE Developer ID identity.
 
@@ -9,61 +9,95 @@ provisioning profile), epic **MCG-215** (iOS launch).
 
 ## Current state (as of MCG-219)
 
-**No Apple Distribution certificate or provisioning profile exists yet.** The only
-signing identity in this Mac's keychain is the macOS **Developer ID Application**
-identity used for SpectraPSE (Team `573834BDH6`) — that's a different certificate
-type, for notarized macOS distribution outside the App Store. iOS App Store
-distribution needs its own **Apple Distribution** certificate, which does not exist.
-
-No Apple ID is signed into Xcode on this machine either (`IDEProvisioningTeams` is
-unset). Minting the certificate requires an interactive, 2FA-gated sign-in that can't
-be scripted — the steps below are a one-time manual task.
-
-## Team
+The Distribution certificate and App Store provisioning profile now exist and are
+installed on this Mac. Release builds sign successfully — verified with a real
+`xcodebuild archive` that produced a validly-signed `.xcarchive`
+(`codesign --verify --deep --strict` passes, chain is Apple Distribution → Apple
+Worldwide Developer Relations CA → Apple Root CA).
 
 | Property | Value |
 |---|---|
-| Team | Winberg Consulting Limited |
-| Team ID | `573834BDH6` |
-| Basis | Same legal entity as the Match Cut Play Store publisher (MCG-174) and the SpectraPSE Developer ID identity — reusing the existing Apple Developer Program membership rather than enrolling a second one (MCG-216/217, already resolved: org account already exists). |
+| Team | Winberg Consulting Limited (`573834BDH6`) |
+| Certificate | `Apple Distribution: Winberg Consulting Limited (573834BDH6)` |
+| Bundle ID | `com.swordstream.matchcut` (registered as an explicit App ID) |
+| Provisioning profile | `MatchCut App Store` (App Store distribution) |
 
-`iosApp/project.yml` is pinned to `CODE_SIGN_STYLE: Automatic` and
-`DEVELOPMENT_TEAM: 573834BDH6` so `xcodegen generate` won't wipe the team selection —
-but automatic signing still needs a signed-in account to actually mint anything.
+Basis for the team: same legal entity as the Match Cut Play Store publisher
+(MCG-174) and the SpectraPSE Developer ID identity — reusing the existing Apple
+Developer Program membership rather than enrolling a second one (MCG-216/217,
+already resolved: org account already exists, confirmed Admin/Account Holder).
 
-## One-time setup (do this once, interactively)
+## Why Release signing is Manual, not Automatic
 
-1. **Xcode → Settings → Accounts → +** → sign in with the Apple ID that has access to
-   the Winberg Consulting Limited team.
-2. Open `iosApp/iosApp.xcodeproj`, select the **iosApp** target →
-   **Signing & Capabilities**. Confirm "Automatically manage signing" is checked and
-   the team resolves to **Winberg Consulting Limited**.
-3. **Create the Distribution certificate explicitly, before archiving.** With no
-   Apple Distribution certificate ever having existed for this team, letting
-   Archive try to bootstrap one from a cold start doesn't work reliably — Xcode's
-   automatic-signing resolver locks onto "development" purpose and refuses to
-   reconcile it with a Distribution request (confirmed: `xcodebuild archive
-   -allowProvisioningUpdates` first asked for a device-scoped Development profile,
-   then hit "iosApp is automatically signed for development, but a conflicting
-   code signing identity Apple Distribution has been manually specified" once
-   Distribution was forced — no amount of build-setting tweaking fixed it).
-   Do this instead:
-   - Xcode → Settings → Accounts → select the **Winberg Consulting Limited** team
-     → **Manage Certificates…** → **+** → **Apple Distribution**.
-   - Confirm it landed: `security find-identity -v -p codesigning` should now
-     show an `Apple Distribution: Winberg Consulting Limited` entry alongside the
-     existing Developer ID one.
-4. No physical iPhone needed. In the scheme's destination dropdown, choose
-   **Any iOS Device (arm64)** (a generic destination, not a Simulator), then
-   **Product → Archive**. With the certificate now in place, this should mint the
-   App Store provisioning profile and succeed. (A Simulator destination does *not*
-   trigger any of this — Simulator builds never need a signing identity, which is
-   why MCG-218's build verification never needed this step.)
-5. Verify locally:
+`iosApp/project.yml` pins **Debug** to `CODE_SIGN_STYLE: Automatic` (fine — it's
+never actually exercised by this repo's builds; Simulator runs never need signing)
+but pins **Release** to `CODE_SIGN_STYLE: Manual` with an explicit
+`CODE_SIGN_IDENTITY` and `PROVISIONING_PROFILE_SPECIFIER: "MatchCut App Store"`.
+
+This isn't the default/recommended xcodegen setup — it's the result of Automatic
+signing reliably failing to bootstrap Release/Archive signing here, through every
+variant tried:
+
+- Automatic + no Distribution cert at all → `xcodebuild archive
+  -allowProvisioningUpdates` asked for a **device-scoped Development profile**
+  ("Your team has no devices from which to generate a provisioning profile") —
+  wrong profile *type* for an Archive, which should need Distribution.
+- Automatic + Distribution cert created, `CODE_SIGN_IDENTITY: "Apple Distribution"`
+  forced on Release → `"iosApp is automatically signed for development, but a
+  conflicting code signing identity Apple Distribution has been manually
+  specified"` — Xcode's automatic resolver had already locked onto "development"
+  for the whole target and rejected the override.
+- Automatic + cert **and** a matching App Store provisioning profile manually
+  created and installed (`~/Library/MobileDevice/Provisioning Profiles/`) → same
+  "team has no devices" / Development-profile error as the very first attempt,
+  completely unaffected by the profile's existence.
+
+Switching Release to **Manual**, pointing directly at the cert + profile that
+already exist, worked immediately and produced a correctly-signed archive. If a
+future Xcode/xcodebuild update makes Automatic signing behave correctly here, it's
+fine to revisit — but don't re-attempt it without a reason; this was not a quick
+dead end, it was thoroughly tried.
+
+If the provisioning profile is ever regenerated (e.g. after the App ID gains a new
+capability), its name may change — update `PROVISIONING_PROFILE_SPECIFIER` in
+`iosApp/project.yml` to match, then `xcodegen generate`.
+
+## One-time setup (already done on this Mac — for a new machine/teammate)
+
+1. **Xcode → Settings → Accounts → +** → sign in with the Apple ID that has access
+   to the Winberg Consulting Limited team (must show as Admin/Account Holder or
+   similar to manage certificates).
+2. **Create the Distribution certificate**: Xcode → Settings → Accounts → select
+   the team → **Manage Certificates…** → **+** → **Apple Distribution**.
+3. **Register the App ID and create the profile directly on the Developer Portal**
+   (not via Xcode's Archive auto-create — see above for why):
+   - [developer.apple.com/account/resources/identifiers/list](https://developer.apple.com/account/resources/identifiers/list)
+     → **+** → **App IDs** → **App** → Bundle ID **Explicit**:
+     `com.swordstream.matchcut` → Register.
+   - **Profiles** → **+** → **App Store** (distribution) → select the App ID and
+     the Apple Distribution certificate → name it `MatchCut App Store` →
+     **Generate** → **Download**.
+4. **Install the profile.** Double-clicking the downloaded `.mobileprovision`
+   *should* install it automatically — but confirm it actually landed:
    ```
-   security find-identity -v -p codesigning   # should now show an "Apple Distribution: …" entry
    ls ~/Library/MobileDevice/Provisioning\ Profiles/
    ```
+   If that directory doesn't exist or is empty, double-click didn't register.
+   Install it manually instead:
+   ```
+   mkdir -p ~/Library/MobileDevice/Provisioning\ Profiles/
+   UUID=$(security cms -D -i ~/Downloads/MatchCut_App_Store.mobileprovision | plutil -extract UUID raw -)
+   cp ~/Downloads/MatchCut_App_Store.mobileprovision \
+     ~/Library/MobileDevice/Provisioning\ Profiles/"$UUID".mobileprovision
+   ```
+5. Verify locally:
+   ```
+   security find-identity -v -p codesigning   # "Apple Distribution: Winberg Consulting Limited"
+   ls ~/Library/MobileDevice/Provisioning\ Profiles/
+   ```
+6. **Archive** (Product → Archive, destination **Any iOS Device (arm64)** — no
+   physical hardware needed) should now succeed, since `project.yml` already
+   points Release at this exact cert + profile via Manual signing.
 
 ## CI: App Store Connect API key
 
@@ -80,28 +114,33 @@ Cloud, or a future GitHub Actions job), create a **Team Key**:
    - `ASC_ISSUER_ID`
    - `ASC_PRIVATE_KEY` (the `.p8` contents)
 
-## Backup discipline (once the certificate exists)
+## Backup discipline
 
 Treat the Distribution certificate's private key with the same care as the Android
-upload key — losing it (with no backup) means Xcode has to mint a new one, which
-invalidates existing provisioning profiles built against the old one.
+upload key — losing it (with no backup) means generating a new one, which
+invalidates the existing provisioning profile (a new profile has to be created
+against the new certificate).
 
 - [ ] Export the certificate + private key as a `.p12` from Keychain Access
-      (right-click the "Apple Distribution: Winberg Consulting Limited" identity →
-      Export → set a strong export password).
+      (right-click **Apple Distribution: Winberg Consulting Limited** → Export →
+      set a strong export password).
 - [ ] Back up the `.p12` in **≥2 safe locations**, same pattern as
       `android-signing.md`'s encrypted-bundle backup.
+- [ ] Also back up the `MatchCut App Store` `.mobileprovision` file — cheap to
+      regenerate from the portal, but saves a round-trip.
 - [ ] Store the export password and the ASC API key (`.p8` + Key ID + Issuer ID) in
       the password manager.
-- [ ] Record the certificate's SHA-256 (`security find-identity -v -p codesigning`)
-      here once it exists, so a restored copy can be integrity-checked.
+- [ ] Record the certificate's SHA-256 here once exported, so a restored copy can
+      be integrity-checked.
 
 ## If the certificate is lost or revoked
 
 Unlike Android's two-key model, Apple has no equivalent "upload key" split — the
 Distribution certificate *is* the app's signing identity. If it's lost or revoked:
-revoke it in the Developer Portal, generate a new one (repeat the one-time setup
-above), and re-generate the App Store provisioning profile. Existing installs on
-users' devices are unaffected (App Store re-signs with Apple's own certificate for
-distribution); only your ability to build new uploadable/TestFlight builds until the
-new cert + profile exist is what breaks.
+revoke it in the Developer Portal, generate a new one (Manage Certificates → + →
+Apple Distribution), create a new App Store provisioning profile against it, and
+update `PROVISIONING_PROFILE_SPECIFIER` in `iosApp/project.yml` if the new
+profile's name differs. Existing installs on users' devices are unaffected (App
+Store re-signs with Apple's own certificate for distribution); only your ability to
+build new uploadable/TestFlight builds until the new cert + profile exist is what
+breaks.
