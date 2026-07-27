@@ -142,14 +142,12 @@ Progress:
 - [x] Built an encrypted backup bundle (`.p12` + provisioning profile together) —
       this is safe location #1 (this Mac, `~/.config/matchcut/`, same directory as
       the Android upload key).
-- [ ] Copy the encrypted bundle to safe location #2, independent of this Mac (e.g.
-      an external drive or a personal cloud vault) — a deliberate choice of
-      *where*, not something to automate blindly.
-- [ ] Store in the password manager: the `.p12`'s own export password, the backup
-      bundle's decryption passphrase, and (once minted) the ASC API key (`.p8` +
-      Key ID + Issuer ID).
-- [ ] Once the passwords are safely in the password manager, delete the plaintext
-      password files this was generated into.
+- [x] Copied the encrypted bundle to safe location #2, independent of this Mac.
+- [x] Stored the `.p12`'s own export password and the backup bundle's decryption
+      passphrase in the password manager; the plaintext password files they were
+      generated into have been securely deleted.
+- [ ] Store the ASC API key (`.p8` + Key ID + Issuer ID) in the password manager
+      once it's minted (see the CI section above) — separate, not-yet-done item.
 
 ## If the certificate is lost or revoked
 
