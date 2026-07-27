@@ -38,10 +38,13 @@ but automatic signing still needs a signed-in account to actually mint anything.
 2. Open `iosApp/iosApp.xcodeproj`, select the **iosApp** target →
    **Signing & Capabilities**. Confirm "Automatically manage signing" is checked and
    the team resolves to **Winberg Consulting Limited**.
-3. Build once to a real device, or **Product → Archive**, to make Xcode actually
-   register the App ID (`com.swordstream.matchcut`) and mint the Apple Distribution
-   certificate + App Store provisioning profile. (A Simulator-only build does *not*
-   trigger this — Simulator builds never need a signing identity.)
+3. No physical iPhone needed. In the scheme's destination dropdown, choose
+   **Any iOS Device (arm64)** (a generic destination, not a Simulator), then
+   **Product → Archive**. That's what makes Xcode actually register the App ID
+   (`com.swordstream.matchcut`) and mint the Apple Distribution certificate + App
+   Store provisioning profile. (A Simulator destination does *not* trigger this —
+   Simulator builds never need a signing identity, which is why MCG-218's build
+   verification never needed this step.)
 4. Verify locally:
    ```
    security find-identity -v -p codesigning   # should now show an "Apple Distribution: …" entry
