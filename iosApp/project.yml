@@ -33,6 +33,13 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         ENABLE_BITCODE: NO
+        # Team: Winberg Consulting Limited — same publisher entity as the Play
+        # listing (MCG-174). Base default is Automatic (harmless — Debug/Simulator
+        # never actually signs), but Release is overridden to Manual below: see
+        # docs/ios-signing.md for why Automatic reliably failed to bootstrap
+        # Release/Archive signing here even with the cert and profile both present.
+        CODE_SIGN_STYLE: Automatic
+        DEVELOPMENT_TEAM: 573834BDH6
         # Direct-framework integration (no CocoaPods) per the Kotlin Multiplatform
         # "connect manually" guide: the pre-build script below builds Shared.framework
         # and drops it here; the app links against it from the same path.
@@ -40,6 +47,13 @@ targets:
         # -lsqlite3: SQLDelight's native driver cinterops against libsqlite3's C API
         # and expects the consuming app to link it (Kotlin/Native links dynamically).
         OTHER_LDFLAGS: "$(inherited) -framework Shared -lsqlite3"
+      configs:
+        # Manual, not Automatic: pointing directly at the cert + profile that
+        # already exist (docs/ios-signing.md has the full story of why).
+        Release:
+          CODE_SIGN_STYLE: Manual
+          CODE_SIGN_IDENTITY: "Apple Distribution"
+          PROVISIONING_PROFILE_SPECIFIER: "MatchCut App Store"
     preBuildScripts:
       - name: "Compile Kotlin Framework"
         script: |
