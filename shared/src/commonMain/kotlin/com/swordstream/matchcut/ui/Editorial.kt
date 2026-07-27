@@ -268,7 +268,8 @@ fun QuietAction(text: String, onClick: () -> Unit, modifier: Modifier = Modifier
         style = MaterialTheme.matchCutType.label,
         color = MaterialTheme.matchCut.textSecondary,
         textAlign = TextAlign.Center,
-        modifier = modifier.clickable(onClick = onClick).padding(vertical = 12.dp, horizontal = 8.dp),
+        // 14dp vertical padding + the label's 16dp line height clears Apple's 44pt HIG minimum tap target (MCG-206).
+        modifier = modifier.clickable(onClick = onClick).padding(vertical = 14.dp, horizontal = 8.dp),
     )
 }
 

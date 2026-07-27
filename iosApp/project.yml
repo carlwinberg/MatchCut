@@ -30,6 +30,10 @@ targets:
         # support ProMotion high-refresh-rate displays; omitting it is a hard crash.
         CADisableMinimumFrameDurationOnPhone: true
         UILaunchScreen: {}
+        # MCG-206: the app's background is the dark Auditorium charcoal on every
+        # screen; the default status bar (dark content) is unreadable against it.
+        UIViewControllerBasedStatusBarAppearance: false
+        UIStatusBarStyle: UIStatusBarStyleLightContent
         UIRequiresFullScreen: true
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
