@@ -79,7 +79,74 @@ The release pipeline was exercised end to end on `MARKETING_VERSION 1.0` /
   profile `MatchCut App Store` (UUID `2cc2037d-49fe-48b2-8581-c46d9556cb65`,
   expires 27/07/2027), bundle ID `com.swordstream.matchcut`, team `573834BDH6`.
 
-Not yet done: an actual upload to App Store Connect. That needs the ASC API key
-(`ios-signing.md`'s CI section) or an interactive Transporter/Xcode Organizer
-upload — separate from producing the artifact itself, which is what this ticket
-covers.
+Uploading to App Store Connect (needing the ASC API key) is covered separately
+below, under MCG-222.
+
+## App icon: real asset needed for upload, not just Simulator (MCG-222 finding)
+
+`iosApp/iosApp/Assets.xcassets/AppIcon.appiconset` (from MCG-218) declared a
+`1024x1024` universal slot but no actual image — harmless for Simulator builds
+(MCG-218/220), but App Store Connect's upload validation rejects it outright:
+`Missing Info.plist value ... CFBundleIconName` + `Missing required icon file
+... 120x120`.
+
+Placeholder fix: flattened (alpha removed — the App Store slot must be fully
+opaque) and upscaled the existing `docs/store/playstore-icon-512.png` (Play
+listing icon, MCG-174) to `1024x1024`, saved as
+`AppIcon.appiconset/icon-1024.png`, referenced by filename in `Contents.json`.
+Xcode's asset catalog compiler auto-generates every other required size
+(60x60@2x, 76x76@2x~ipad, etc.) and injects `CFBundleIconName` into the built
+Info.plist from that single source — confirmed in the archived `.app`.
+
+This is a **placeholder**, reusing an existing brand asset rather than
+designing anything new. MCG-223 (App Store Connect listing prep) owns the real
+icon polish — revisit there rather than treating this as final.
+
+## TestFlight upload (MCG-222)
+
+Upload with `altool` (bundled with Xcode), authenticating via the ASC API key
+from `ios-signing.md`:
+
+```bash
+xcrun altool --upload-package build/export/MatchCut.ipa \
+  --type ios \
+  --apple-id 6795196027 \
+  --bundle-id com.swordstream.matchcut \
+  --bundle-short-version-string 1.0 \
+  --bundle-version 1 \
+  --api-key CHP7V4HA93 --api-issuer 491a48ed-36df-4b2f-9a79-e77760c2a0a7
+```
+
+`altool` looks for `AuthKey_<key-id>.p8` in `~/.appstoreconnect/private_keys/`
+(Apple's standard search path) — kept a copy there alongside the canonical one
+in `~/.config/matchcut/`.
+
+### App Store Connect app record (created 2026-07-27)
+
+No app record existed yet — separate from the Developer Portal App ID
+(bundle ID reservation) from MCG-219. Created via **Apps → Add Apps**:
+
+| Property | Value |
+|---|---|
+| App ID | `6795196027` |
+| Name | Match Cut |
+| Company Name | Winberg Consulting Limited |
+| Primary Language | English (U.K.) |
+| Bundle ID | `com.swordstream.matchcut` |
+| SKU | `matchcut-ios` |
+
+### Internal testing
+
+Created an **Internal Testers** TestFlight group with "Enable automatic
+distribution" on (new Xcode-uploaded builds reach the group without a manual
+"Add Build" step), and added Carl Winberg (Account Holder — the only eligible
+App Store Connect user on this team) as the tester. Internal testers need no
+Beta App Review, unlike external TestFlight testers.
+
+### First upload verified (MCG-222, 2026-07-27)
+
+`altool --upload-package` on `1.0 (1)`: **UPLOAD SUCCEEDED with no errors**
+(Delivery UUID `bb7d4ff0-2de3-4378-8cc0-d0afbfa698e5`). Build showed
+"Processing" in App Store Connect immediately after — Apple's processing
+typically takes 15–60 minutes before a build is installable via TestFlight;
+the tester gets notified automatically once it's ready.
