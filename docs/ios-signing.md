@@ -38,14 +38,28 @@ but automatic signing still needs a signed-in account to actually mint anything.
 2. Open `iosApp/iosApp.xcodeproj`, select the **iosApp** target →
    **Signing & Capabilities**. Confirm "Automatically manage signing" is checked and
    the team resolves to **Winberg Consulting Limited**.
-3. No physical iPhone needed. In the scheme's destination dropdown, choose
+3. **Create the Distribution certificate explicitly, before archiving.** With no
+   Apple Distribution certificate ever having existed for this team, letting
+   Archive try to bootstrap one from a cold start doesn't work reliably — Xcode's
+   automatic-signing resolver locks onto "development" purpose and refuses to
+   reconcile it with a Distribution request (confirmed: `xcodebuild archive
+   -allowProvisioningUpdates` first asked for a device-scoped Development profile,
+   then hit "iosApp is automatically signed for development, but a conflicting
+   code signing identity Apple Distribution has been manually specified" once
+   Distribution was forced — no amount of build-setting tweaking fixed it).
+   Do this instead:
+   - Xcode → Settings → Accounts → select the **Winberg Consulting Limited** team
+     → **Manage Certificates…** → **+** → **Apple Distribution**.
+   - Confirm it landed: `security find-identity -v -p codesigning` should now
+     show an `Apple Distribution: Winberg Consulting Limited` entry alongside the
+     existing Developer ID one.
+4. No physical iPhone needed. In the scheme's destination dropdown, choose
    **Any iOS Device (arm64)** (a generic destination, not a Simulator), then
-   **Product → Archive**. That's what makes Xcode actually register the App ID
-   (`com.swordstream.matchcut`) and mint the Apple Distribution certificate + App
-   Store provisioning profile. (A Simulator destination does *not* trigger this —
-   Simulator builds never need a signing identity, which is why MCG-218's build
-   verification never needed this step.)
-4. Verify locally:
+   **Product → Archive**. With the certificate now in place, this should mint the
+   App Store provisioning profile and succeed. (A Simulator destination does *not*
+   trigger any of this — Simulator builds never need a signing identity, which is
+   why MCG-218's build verification never needed this step.)
+5. Verify locally:
    ```
    security find-identity -v -p codesigning   # should now show an "Apple Distribution: …" entry
    ls ~/Library/MobileDevice/Provisioning\ Profiles/
