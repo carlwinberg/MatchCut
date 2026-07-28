@@ -32,7 +32,6 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-      - uses: gradle/actions/setup-gradle@v4
       - name: Build + check server
         run: ./gradlew :server:build --stacktrace
 
@@ -62,7 +61,6 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-      - uses: gradle/actions/setup-gradle@v4
       - name: Run DB-backed tests on a fresh Postgres
         env:
           TEST_DATABASE_URL: jdbc:postgresql://localhost:5432/matchcut_test

@@ -40,6 +40,11 @@ permissions:
 env:
   SCW_ACCESS_KEY: ${{ secrets.SCW_TF_ACCESS_KEY }}
   SCW_SECRET_KEY: ${{ secrets.SCW_TF_SECRET_KEY }}
+  # Terraform's s3 backend (infra/backend.tf) reads AWS-SDK-standard credential env
+  # vars, not the SCW_-prefixed ones above (which the docker-login step below uses
+  # directly) — same key values, different names for different consumers.
+  AWS_ACCESS_KEY_ID: ${{ secrets.SCW_TF_ACCESS_KEY }}
+  AWS_SECRET_ACCESS_KEY: ${{ secrets.SCW_TF_SECRET_KEY }}
   TF_VAR_region: fr-par
 
 jobs:
@@ -84,7 +89,6 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-      - uses: gradle/actions/setup-gradle@v4
       - uses: hashicorp/setup-terraform@v3
         with:
           terraform_version: 1.9.8
