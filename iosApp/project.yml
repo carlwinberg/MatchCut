@@ -79,6 +79,22 @@ targets:
           ./gradlew :shared:embedAndSignAppleFrameworkForXcode
         basedOnDependencyAnalysis: false
         outputFiles: []
+  # MCG-195: drives the Simulator via XCUITest (not macOS Accessibility/AppleScript,
+  # which can't reliably enumerate or tap the Simulator window in this environment)
+  # to capture real App Store screenshots. Not shipped - test-only.
+  iosAppUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: iosApp/iosAppUITests
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.swordstream.matchcut.uitests
+        SWIFT_VERSION: "5.0"
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: iosApp
+    dependencies:
+      - target: iosApp
 
 schemes:
   iosApp:
@@ -89,3 +105,11 @@ schemes:
       config: Debug
     archive:
       config: Release
+  iosAppUITests:
+    build:
+      targets:
+        iosAppUITests: all
+    test:
+      config: Debug
+      targets:
+        - iosAppUITests
