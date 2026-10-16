@@ -21,14 +21,11 @@
 # runtime DB account. We deliberately do NOT grant FullAccess (role_admin) — that
 # admin/provisioning blast radius is exactly what this ticket removes.
 #
-# IAM caveat (matches infra/terraform/iam.tf in SpectraQC): the `matchcut-terraform`
-# CI/deploy identity does NOT hold IAM-management permissions, so it cannot create
-# these resources at `terraform apply`. Create the application + policy once with an
-# IAM-capable admin identity and import them, or apply with the org admin's creds —
-# see docs/deployment.md. The API key is NOT managed here either: Scaleway returns
-# the secret key only once at creation, so it can't be imported without rotating.
-# Mint a key for THIS application out-of-band and supply it as TF_VAR_db_secret_key;
-# the application id (the Serverless SQL username) is exported in outputs.tf.
+# Managed in this separate root, applied by hand with an IAM-admin key (WBG-506):
+# see main.tf. The API key is NOT managed here: Scaleway returns the secret only
+# once at creation, so it can't be imported without rotating. Mint a key for
+# THIS application out-of-band and supply it to the CI root as
+# TF_VAR_db_secret_key.
 
 resource "scaleway_iam_application" "runtime" {
   name        = "matchcut-runtime"

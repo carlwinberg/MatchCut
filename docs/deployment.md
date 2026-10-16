@@ -47,11 +47,11 @@ scw iam api-key create application-id=02b3a7da-50b2-4887-bdcf-dafb289aab85 \
 ### 1b. Create the `matchcut-runtime` identity + its DB key (MCG-76)
 
 The container connects to Serverless SQL as a **dedicated least-privilege**
-application (`matchcut-runtime`, `iam.tf`) — only `ServerlessSQLDatabaseReadWrite`
+application (`matchcut-runtime`, `infra/iam/`) — only `ServerlessSQLDatabaseReadWrite`
 on the MatchCut project — so a container compromise can't reach the infra-admin /
-pack-publish surfaces. `matchcut-terraform` lacks IAM-management rights, so create
-the application + policy with an **IAM-capable admin identity** and import them
-(mirrors SpectraQC's `infra/terraform/iam.tf`):
+pack-publish surfaces. `matchcut-terraform` (the CI key) has no IAM-management rights
+and must not get them (WBG-506), so the application + policy live in a separate
+Terraform root, `infra/iam/`, applied by hand with an **IAM-capable admin identity**:
 
 ```bash
 # As an IAM-admin identity:
@@ -62,8 +62,10 @@ scw iam policy create name=matchcut-runtime-sql application-id=$APP_ID \
   rules.0.project-ids.0=75af3548-f2d7-4a8b-a15c-357959a54360 \
   rules.0.permission-set-names.0=ServerlessSQLDatabaseReadWrite
 
+cd infra/iam
 terraform import scaleway_iam_application.runtime $APP_ID
 terraform import scaleway_iam_policy.runtime_sql <policy-id>
+# then set var.runtime_application_id in infra/variables.tf to $APP_ID
 
 # The DB password is an API key of THIS application (NOT matchcut-terraform):
 scw iam api-key create application-id=$APP_ID description="MatchCut DB (runtime)" -o json

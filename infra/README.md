@@ -47,13 +47,16 @@ Two identities are involved (MCG-76 split them):
   publisher identity, not this one.)
 - **`matchcut-runtime`** (created in `iam.tf`) — the **runtime** identity the container
   connects as. Only `ServerlessSQLDatabaseReadWrite` on the MatchCut project. Mint the
-  DB API key against THIS application (`terraform output -raw runtime_application_id`).
+  DB API key against THIS application (`terraform -chdir=infra/iam output -raw runtime_application_id`).
 
-> **IAM caveat.** `matchcut-terraform` does **not** hold IAM-management permissions, so
-> it can't create the `iam.tf` resources at `apply`. Create the `matchcut-runtime`
-> application + policy once with an IAM-capable admin identity and `terraform import`
-> them (mirrors `infra/terraform/iam.tf` in SpectraQC), or run the first apply with the
-> org admin's creds. New permission sets otherwise fail at *apply*, not *plan*.
+> **IAM lives in its own root: `infra/iam/` (WBG-506).** The `matchcut-runtime`
+> application and its policy are applied **by hand with an IAM-admin key**, never by
+> CI. `matchcut-terraform` (the CI key, a forge secret) holds **no IAM-management
+> permission**, and must not: Scaleway's `IAMApplicationManager` can't be scoped to one
+> application, so granting it to CI let a CI compromise mint keys for every
+> application in the org. This root takes the application id as
+> `var.runtime_application_id`. `cd infra/iam && terraform init && terraform plan`
+> with the admin key (state bucket key `matchcut/iam/terraform.tfstate`).
 
 ## Usage
 

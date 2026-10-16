@@ -43,7 +43,7 @@ resource "scaleway_container" "server" {
   cpu_limit    = 500  # mvCPU
   memory_limit = 1024 # MB — headroom for the JVM (Netty + Flyway + JDBC).
 
-  privacy     = "public"     # /health must be reachable unauthenticated.
+  privacy     = "public" # /health must be reachable unauthenticated.
   protocol    = "http1"
   http_option = "redirected" # force HTTPS (redirect http -> https).
   deploy      = true
@@ -68,7 +68,7 @@ resource "scaleway_container" "server" {
   # API key minted out-of-band (TF_VAR_db_secret_key).
   secret_environment_variables = {
     DATABASE_URL      = local.jdbc_url
-    DATABASE_USER     = scaleway_iam_application.runtime.id
+    DATABASE_USER     = var.runtime_application_id
     DATABASE_PASSWORD = var.db_secret_key
   }
 }
