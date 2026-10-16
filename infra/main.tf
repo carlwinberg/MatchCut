@@ -27,7 +27,7 @@ terraform {
 provider "scaleway" {
   region          = var.region
   project_id      = var.project_id
-  organization_id = var.organization_id # org-scoped IAM resources in iam.tf (MCG-76)
+  organization_id = var.organization_id # IAM lives in infra/iam/ since WBG-506
   # access_key / secret_key from SCW_ACCESS_KEY / SCW_SECRET_KEY env vars.
 }
 
