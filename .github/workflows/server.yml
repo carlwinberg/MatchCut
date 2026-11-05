@@ -43,7 +43,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:15
+        image: postgres:15@sha256:e2f427e086310a0ec75ac050a875521887d1f82c9843a3a3ad90ce9bbbc0dbdc
         env:
           POSTGRES_USER: matchcut
           POSTGRES_PASSWORD: matchcut

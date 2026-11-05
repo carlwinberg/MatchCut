@@ -74,7 +74,7 @@ jobs:
     # it asks for the socket itself (allowed by the runner's valid_volumes).
     # Same image as the ubuntu-latest label.
     container:
-      image: catthehacker/ubuntu:act-22.04
+      image: catthehacker/ubuntu:act-22.04@sha256:3488f78aa97770c8d5d835f2913c1a782d3121ad3f2aafb17054fb1d554ea4e1
       options: -v /var/run/docker.sock:/var/run/docker.sock
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
