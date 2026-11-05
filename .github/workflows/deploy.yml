@@ -3,7 +3,7 @@ name: deploy
 # Gated backend deploy (MCG-55) — ties MCG-51..54 into a repeatable ship to
 # Scaleway (EU). The MUTATING path (build+push image, run migrations, terraform
 # apply) runs ONLY via workflow_dispatch and ONLY after in-workflow MANUAL APPROVAL.
-# Pull requests get a read-only `terraform plan` and nothing else — apply never
+# Pull requests get a keyless fmt/validate and nothing else — apply never
 # runs unattended.
 #
 # Why a manual-approval step rather than Environment required-reviewers: on the
@@ -38,17 +38,11 @@ permissions:
   issues: write # the manual-approval gate opens/uses an approval issue
 
 env:
-  SCW_ACCESS_KEY: ${{ secrets.SCW_TF_ACCESS_KEY }}
-  SCW_SECRET_KEY: ${{ secrets.SCW_TF_SECRET_KEY }}
-  # Terraform's s3 backend (infra/backend.tf) reads AWS-SDK-standard credential env
-  # vars, not the SCW_-prefixed ones above (which the docker-login step below uses
-  # directly) — same key values, different names for different consumers.
-  AWS_ACCESS_KEY_ID: ${{ secrets.SCW_TF_ACCESS_KEY }}
-  AWS_SECRET_ACCESS_KEY: ${{ secrets.SCW_TF_SECRET_KEY }}
   TF_VAR_region: fr-par
 
 jobs:
-  # Read-only plan on PRs touching infra/server — never mutates.
+  # WBG-624: keyless. plan runs PR-branch provider/module code, and even a
+  # read-only key reads the state, which holds the runtime DB password.
   plan:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
@@ -60,15 +54,24 @@ jobs:
       - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3
         with:
           terraform_version: 1.9.8
-      - run: terraform init -input=false
+      - name: No cloud credentials in this job
+        run: '! env | grep -qE "^(SCW|AWS)_"'
+      - run: terraform fmt -check -recursive
+      - run: terraform init -input=false -backend=false
       - run: terraform validate
-      - run: terraform plan -input=false -no-color
 
   # Mutating deploy — workflow_dispatch only, double-confirmed, manually approved.
   deploy:
     if: github.event_name == 'workflow_dispatch' && inputs.confirm == 'deploy'
     runs-on: ubuntu-latest
     environment: production # main-only protection record; the approval below is the real gate
+    env:
+      SCW_ACCESS_KEY: ${{ secrets.SCW_TF_ACCESS_KEY }}
+      SCW_SECRET_KEY: ${{ secrets.SCW_TF_SECRET_KEY }}
+      # The s3 backend (infra/backend.tf) reads the AWS-SDK names; docker login
+      # below uses the SCW_ ones. Same key.
+      AWS_ACCESS_KEY_ID: ${{ secrets.SCW_TF_ACCESS_KEY }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.SCW_TF_SECRET_KEY }}
     # WBG-491: runner-1 no longer gives every job the host's Docker socket.
     # This job logs in to the registry and builds/pushes the server image, so
     # it asks for the socket itself (allowed by the runner's valid_volumes).
@@ -84,7 +87,7 @@ jobs:
         uses: trstringer/manual-approval@fa642940caf8412403569b28b2db4a1df08a83a3 # v1
         with:
           secret: ${{ secrets.GITHUB_TOKEN }}
-          approvers: swordstreamuser
+          approvers: carl # WBG-624: swordstreamuser was the GitHub-era account; no such forge user
           minimum-approvals: 1
           issue-title: "Deploy MatchCut backend to Scaleway — ${{ github.sha }}"
           issue-body: >-

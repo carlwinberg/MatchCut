@@ -20,8 +20,11 @@ content repo to the `matchcut-packs` bucket — unrelated pipeline, unrelated cr
   only after an **in-workflow manual approval** (an approval issue you comment on).
   Required-reviewers on a GitHub Environment aren't available for private repos on
   the current plan, so the issue-comment approval is the gate.
-- **Pull requests** that touch `infra/` or `server/` get a **read-only**
-  `terraform plan` (the `plan` job) — no apply path.
+- **Pull requests** that touch `infra/` or `server/` get a **keyless**
+  `terraform fmt -check` + `validate` (the `plan` job) — no credentials, no state,
+  no apply path. Run `terraform plan` locally before dispatching (WBG-624: a plan
+  in CI runs the PR's provider/module code, and the state holds the runtime DB
+  password, so even a read-only key there is a leak).
 - **EU only** — region is pinned to `fr-par`; everything lands in the MatchCut
   Scaleway project (`75af3548-…`), never SpectraQC's.
 
@@ -85,8 +88,8 @@ These are **separate** from the `matchcut-content` pack-publish creds
 
 ### 3. Approver
 
-The manual-approval step lists `swordstreamuser` as the approver. Adjust the
-`approvers:` field in `deploy.yml` if a different GitHub account should approve.
+The manual-approval step lists `carl` (the forge account) as the approver. Adjust the
+`approvers:` field in `deploy.yml` if a different forge account should approve.
 The approver must have write access and comment on the approval issue.
 
 ### 4. (Recommended) `production` environment
