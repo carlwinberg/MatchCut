@@ -65,3 +65,14 @@ Requires JDK 17 and the Android SDK (`local.properties` → `sdk.dir`).
 | MCG-23 | App CI (Android build; iosMain compile in MCG-21)  | done  |
 | MCG-24 | Backend service skeleton + repo decision (monorepo)| done  |
 | MCG-25 | Backend CI (path-filtered server.yml)              | done  |
+
+## Licence
+
+Copyright © 2026 Carl Winberg. The code is under the [MIT licence](LICENSE), except:
+
+- **Quiz questions**, including the test pack in `server/src/test/resources/packs/`:
+  [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/), as in
+  [matchcut-content](https://github.com/carlwinberg/matchcut-content).
+- **Fonts** (Fraunces, Inter, Newsreader): SIL Open Font License 1.1, texts in
+  `shared/src/commonMain/composeResources/files/licenses/`.
+- **Gradle wrapper** (`gradlew`, `gradlew.bat`, `gradle/wrapper/`): Apache 2.0.
